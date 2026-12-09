@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "671513714729",
+    "project_id": "fcm-awake",
+    "storage_bucket": "fcm-awake.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:671513714729:android:812ac224b2d07ed66f7c38",
+        "android_client_info": {
+          "package_name": "com.fcmawake.agent"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBVodZcFq73nWTILfuoy59_lCowWz1MHic"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

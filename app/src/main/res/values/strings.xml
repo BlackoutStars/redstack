@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">RedStack</string>
+    <string name="accessibility_service_description">Allows RedStack to perform remote touch and swipe gestures during an active session.</string>
+</resources>
