@@ -1,0 +1,14 @@
+workflows:
+  android-native-debug:
+    name: RedStack Native Android APK
+    max_build_duration: 60
+    scripts:
+      - name: Ensure Gradle Wrapper exists and build APK
+        script: |
+          if [ ! -f ./gradlew ]; then
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug
+    artifacts:
+      - app/build/outputs/**/*.apk
