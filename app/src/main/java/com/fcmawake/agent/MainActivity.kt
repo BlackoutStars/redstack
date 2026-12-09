@@ -1,6 +1,8 @@
 package com.fcmawake.agent
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
@@ -21,6 +23,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDeviceId: TextView
     private lateinit var tvStatus: TextView
     private lateinit var etRemoteId: EditText
+    private lateinit var btnCopyId: Button
     private lateinit var btnRequestSession: Button
     private lateinit var btnOpenAccessibility: Button
     private lateinit var remoteVideoView: SurfaceViewRenderer
@@ -44,7 +47,7 @@ class MainActivity : AppCompatActivity() {
                     mgr.connectToHost(targetId)
                 }
             } else {
-                tvStatus.text = "Status: Screen share permission denied"
+                tvStatus.text = "Permission Denied"
             }
         }
 
@@ -56,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         tvDeviceId = findViewById(R.id.tvDeviceId)
         tvStatus = findViewById(R.id.tvStatus)
         etRemoteId = findViewById(R.id.etRemoteId)
+        btnCopyId = findViewById(R.id.btnCopyId)
         btnRequestSession = findViewById(R.id.btnRequestSession)
         btnOpenAccessibility = findViewById(R.id.btnOpenAccessibility)
         remoteVideoView = findViewById(R.id.remoteVideoView)
@@ -63,15 +67,17 @@ class MainActivity : AppCompatActivity() {
         myDeviceId = DeviceRegistry.generateNineDigitId()
         tvDeviceId.text = myDeviceId
 
+        btnCopyId.setOnClickListener {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("RedStack ID", myDeviceId))
+            Toast.makeText(this, "Copied ID: $myDeviceId", Toast.LENGTH_SHORT).show()
+        }
+
         ensureSessionManager()
 
         DeviceRegistry.goOnline(myDeviceId) { ok ->
             runOnUiThread {
-                tvStatus.text = if (ok) {
-                    "Status: Online (ID: $myDeviceId)"
-                } else {
-                    "Status: RTDB registration failed"
-                }
+                tvStatus.text = if (ok) "Online" else "Offline"
             }
         }
 
@@ -135,7 +141,7 @@ class MainActivity : AppCompatActivity() {
         return WebRtcSessionManager(
             context = applicationContext,
             myDeviceId = myDeviceId,
-            onStatus = { status -> runOnUiThread { tvStatus.text = "Status: $status" } },
+            onStatus = { status -> runOnUiThread { tvStatus.text = status } },
             onRemoteVideoReady = { /* Remote video attached to remoteVideoView */ }
         ).also {
             it.init(remoteVideoView)
