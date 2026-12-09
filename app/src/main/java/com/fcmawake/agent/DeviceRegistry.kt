@@ -20,13 +20,13 @@ object DeviceRegistry {
     fun goOnline(deviceId: String, onDone: (Boolean) -> Unit = {}) {
         val ref = database.getReference("devices").child(deviceId)
         ref.child("status").onDisconnect().setValue("offline")
-        ref.child("lastSeen").onDisconnect().setValue(ServerValue.timestamp())
+        ref.child("lastSeen").onDisconnect().setValue(ServerValue.TIMESTAMP)
 
         val payload = mapOf(
             "status" to "online",
             "requestFrom" to "",
             "permission" to "pending",
-            "lastSeen" to ServerValue.timestamp()
+            "lastSeen" to ServerValue.TIMESTAMP
         )
 
         ref.setValue(payload)
