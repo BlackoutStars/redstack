@@ -1,7 +1,9 @@
 package com.fcmawake.agent
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.MotionEvent
@@ -9,6 +11,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import org.webrtc.SurfaceViewRenderer
 import kotlin.math.abs
@@ -23,9 +26,24 @@ class MainActivity : AppCompatActivity() {
     private lateinit var remoteVideoView: SurfaceViewRenderer
 
     private var myDeviceId: String = ""
+    private var sessionManager: WebRtcSessionManager? = null
     private var downX = 0f
     private var downY = 0f
     private var downTime = 0L
+
+    private val projectionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK && result.data != null) {
+                val serviceIntent = Intent(this, ScreenCaptureService::class.java)
+                startForegroundService(serviceIntent)
+
+                val mgr = ensureSessionManager(myDeviceId)
+                mgr.startScreenShare(result.data!!)
+                mgr.createAndSendOffer()
+            } else {
+                tvStatus.text = "Status: Screen share permission denied"
+            }
+        }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,6 +59,9 @@ class MainActivity : AppCompatActivity() {
 
         myDeviceId = DeviceRegistry.generateNineDigitId()
         tvDeviceId.text = myDeviceId
+
+        val mgr = ensureSessionManager(myDeviceId)
+        mgr.listenForOfferAndCreateAnswer()
 
         DeviceRegistry.goOnline(myDeviceId) { ok ->
             runOnUiThread {
@@ -59,14 +80,13 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             DeviceRegistry.sendConnectionRequest(targetId, myDeviceId)
-            tvStatus.text = "Status: Request sent to $targetId"
+            requestScreenCapture()
         }
 
         btnOpenAccessibility.setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
-        // Normalized touch/swipe capture on remote view (ready to send via WebRTC DataChannel)
         remoteVideoView.setOnTouchListener { v, event ->
             val w = v.width.toFloat()
             val h = v.height.toFloat()
@@ -82,18 +102,19 @@ class MainActivity : AppCompatActivity() {
                 MotionEvent.ACTION_UP -> {
                     val dx = event.x - downX
                     val dy = event.y - downY
-                    val dt = System.currentTimeMillis() - downTime
+                    val dt = (System.currentTimeMillis() - downTime).coerceAtLeast(100L)
                     val sx = (downX / w).coerceIn(0f, 1f)
                     val sy = (downY / h).coerceIn(0f, 1f)
                     val ex = (event.x / w).coerceIn(0f, 1f)
                     val ey = (event.y / h).coerceIn(0f, 1f)
 
                     if (abs(dx) < 18f && abs(dy) < 18f) {
-                        // Local test hook when AccessibilityService is enabled on same device
+                        sessionManager?.sendTap(ex, ey)
                         RemoteInputAccessibilityService.getInstance()?.handleTap(ex, ey)
                     } else {
+                        sessionManager?.sendSwipe(sx, sy, ex, ey, dt)
                         RemoteInputAccessibilityService.getInstance()
-                            ?.handleSwipe(sx, sy, ex, ey, dt.coerceAtLeast(100L))
+                            ?.handleSwipe(sx, sy, ex, ey, dt)
                     }
                     true
                 }
@@ -101,18 +122,27 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun ensureSessionManager(roomId: String): WebRtcSessionManager {
+        sessionManager?.let { return it }
+        return WebRtcSessionManager(
+            context = applicationContext,
+            roomId = roomId,
+            onStatus = { status -> runOnUiThread { tvStatus.text = "Status: $status" } },
+            onRemoteVideoReady = { /* Track attached to remoteVideoView */ }
+        ).also {
+            it.init(remoteVideoView)
+            sessionManager = it
+        }
+    }
+
+    private fun requestScreenCapture() {
+        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        projectionLauncher.launch(mpm.createScreenCaptureIntent())
+    }
+
+    override fun onDestroy() {
+        sessionManager?.release()
+        super.onDestroy()
+    }
 }
-
-
-cat << 'EOF' > codemagic.yaml
-workflows:
-  android-native-debug:
-    name: RedStack Native Android APK
-    max_build_duration: 60
-    scripts:
-      - name: Grant execute permission on gradlew
-        chmod +x gradlew
-      - name: Build Debug APK
-        script: ./gradlew assembleDebug
-    artifacts:
-      - app/build/outputs/**/*.apk

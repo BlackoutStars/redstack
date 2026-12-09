@@ -18,7 +18,6 @@ import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
-import org.webrtc.RtpReceiver
 import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
@@ -81,14 +80,12 @@ class WebRtcSessionManager(
                 roomRef.child("candidates").push().setValue(map)
             }
 
-            override fun onTrack(transceiver: RtpReceiver?) {
-                val track = transceiver?.track()
-                if (track is VideoTrack) {
-                    track.setEnabled(true)
-                    remoteRenderer?.let { track.addSink(it) }
-                    onRemoteVideoReady(track)
-                    onStatus("Remote screen stream live")
-                }
+            override fun onAddStream(stream: MediaStream?) {
+                val track = stream?.videoTracks?.firstOrNull() ?: return
+                track.setEnabled(true)
+                remoteRenderer?.let { track.addSink(it) }
+                onRemoteVideoReady(track)
+                onStatus("Remote screen stream live")
             }
 
             override fun onDataChannel(dc: DataChannel?) {
@@ -104,7 +101,6 @@ class WebRtcSessionManager(
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
-            override fun onAddStream(stream: MediaStream?) {}
             override fun onRemoveStream(stream: MediaStream?) {}
             override fun onRenegotiationNeeded() {}
         })
