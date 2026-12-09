@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var remoteVideoView: SurfaceViewRenderer
 
     private var myDeviceId: String = ""
+    private var pendingTargetHostId: String? = null
     private var sessionManager: WebRtcSessionManager? = null
     private var downX = 0f
     private var downY = 0f
@@ -37,9 +38,11 @@ class MainActivity : AppCompatActivity() {
                 val serviceIntent = Intent(this, ScreenCaptureService::class.java)
                 startForegroundService(serviceIntent)
 
-                val mgr = ensureSessionManager(myDeviceId)
+                val mgr = ensureSessionManager()
                 mgr.startScreenShare(result.data!!)
-                mgr.createAndSendOffer()
+                pendingTargetHostId?.let { targetId ->
+                    mgr.connectToHost(targetId)
+                }
             } else {
                 tvStatus.text = "Status: Screen share permission denied"
             }
@@ -60,13 +63,12 @@ class MainActivity : AppCompatActivity() {
         myDeviceId = DeviceRegistry.generateNineDigitId()
         tvDeviceId.text = myDeviceId
 
-        val mgr = ensureSessionManager(myDeviceId)
-        mgr.listenForOfferAndCreateAnswer()
+        ensureSessionManager()
 
         DeviceRegistry.goOnline(myDeviceId) { ok ->
             runOnUiThread {
                 tvStatus.text = if (ok) {
-                    "Status: Online in Firebase RTDB"
+                    "Status: Online (ID: $myDeviceId)"
                 } else {
                     "Status: RTDB registration failed"
                 }
@@ -79,6 +81,11 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Enter valid 9-digit ID", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            if (targetId == myDeviceId) {
+                Toast.makeText(this, "Enter another user's 9-digit ID", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            pendingTargetHostId = targetId
             DeviceRegistry.sendConnectionRequest(targetId, myDeviceId)
             requestScreenCapture()
         }
@@ -123,13 +130,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun ensureSessionManager(roomId: String): WebRtcSessionManager {
+    private fun ensureSessionManager(): WebRtcSessionManager {
         sessionManager?.let { return it }
         return WebRtcSessionManager(
             context = applicationContext,
-            roomId = roomId,
+            myDeviceId = myDeviceId,
             onStatus = { status -> runOnUiThread { tvStatus.text = "Status: $status" } },
-            onRemoteVideoReady = { /* Track attached to remoteVideoView */ }
+            onRemoteVideoReady = { /* Remote video attached to remoteVideoView */ }
         ).also {
             it.init(remoteVideoView)
             sessionManager = it

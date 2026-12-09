@@ -27,27 +27,46 @@ import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentHashMap
 
 class WebRtcSessionManager(
     private val context: Context,
-    private val roomId: String,
+    private val myDeviceId: String,
     private val onStatus: (String) -> Unit,
     private val onRemoteVideoReady: (VideoTrack) -> Unit
 ) {
     private val eglBase: EglBase = EglBase.create()
     private var factory: PeerConnectionFactory? = null
-    private var peerConnection: PeerConnection? = null
-    private var dataChannel: DataChannel? = null
     private var videoSource: VideoSource? = null
     private var localVideoTrack: VideoTrack? = null
     private var screenCapturer: ScreenCapturerAndroid? = null
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
+    private var remoteRenderer: SurfaceViewRenderer? = null
 
-    private val roomRef = DeviceRegistry.database.getReference("rooms").child(roomId)
+    private var activeHostIdForController: String? = null
+    private var controllerPeerConnection: PeerConnection? = null
+    private var controllerDataChannel: DataChannel? = null
 
-    fun init(remoteRenderer: SurfaceViewRenderer?) {
-        remoteRenderer?.init(eglBase.eglBaseContext, null)
-        remoteRenderer?.setMirror(false)
+    private val hostPeerConnections = ConcurrentHashMap<String, PeerConnection>()
+    private val hostDataChannels = ConcurrentHashMap<String, DataChannel>()
+    private val handledOffers = ConcurrentHashMap.newKeySet<String>()
+
+    private val roomsRef = DeviceRegistry.database.getReference("rooms")
+
+    private val rtcConfig by lazy {
+        PeerConnection.RTCConfiguration(
+            listOf(
+                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
+            )
+        ).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        }
+    }
+
+    fun init(renderer: SurfaceViewRenderer?) {
+        remoteRenderer = renderer
+        renderer?.init(eglBase.eglBaseContext, null)
+        renderer?.setMirror(false)
 
         val initOptions = PeerConnectionFactory.InitializationOptions.builder(context)
             .createInitializationOptions()
@@ -61,57 +80,12 @@ class WebRtcSessionManager(
             .setVideoDecoderFactory(decoderFactory)
             .createPeerConnectionFactory()
 
-        val rtcConfig = PeerConnection.RTCConfiguration(
-            listOf(
-                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
-            )
-        ).apply {
-            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-        }
-
-        peerConnection = factory?.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
-            override fun onIceCandidate(candidate: IceCandidate?) {
-                candidate ?: return
-                val map = mapOf(
-                    "sdpMid" to (candidate.sdpMid ?: ""),
-                    "sdpMLineIndex" to candidate.sdpMLineIndex,
-                    "candidate" to candidate.sdp
-                )
-                roomRef.child("candidates").push().setValue(map)
-            }
-
-            override fun onAddStream(stream: MediaStream?) {
-                val track = stream?.videoTracks?.firstOrNull() ?: return
-                track.setEnabled(true)
-                remoteRenderer?.let { track.addSink(it) }
-                onRemoteVideoReady(track)
-                onStatus("Remote screen stream live")
-            }
-
-            override fun onDataChannel(dc: DataChannel?) {
-                dc ?: return
-                dataChannel = dc
-                attachDataChannelObserver(dc)
-            }
-
-            override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
-            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
-                onStatus("ICE: ${state?.name ?: "UNKNOWN"}")
-            }
-            override fun onIceConnectionReceivingChange(receiving: Boolean) {}
-            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
-            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
-            override fun onRemoveStream(stream: MediaStream?) {}
-            override fun onRenegotiationNeeded() {}
-        })
-
-        createInputDataChannel()
-        listenForRemoteCandidates()
+        listenForIncomingControllersAsHost()
     }
 
     fun startScreenShare(projectionData: Intent) {
         val f = factory ?: return
-        val pc = peerConnection ?: return
+        if (screenCapturer != null) return
 
         val capturer = ScreenCapturerAndroid(
             projectionData,
@@ -143,19 +117,242 @@ class WebRtcSessionManager(
         val track = f.createVideoTrack("redstack_screen_track", source)
         track.setEnabled(true)
         localVideoTrack = track
-        pc.addTrack(track, listOf("redstack_stream"))
-        onStatus("Screen capturer started (${targetWidth}x${targetHeight} @20fps)")
+
+        // Attach local screen track to any already-connected controller peers
+        hostPeerConnections.values.forEach { pc ->
+            pc.addTrack(track, listOf("redstack_stream"))
+        }
+
+        onStatus("Screen share active (${targetWidth}x${targetHeight} @20fps)")
     }
 
-    private fun createInputDataChannel() {
-        val init = DataChannel.Init().apply {
-            ordered = true
+    // Controller side: connect to targetHostId and stream controller's screen + input channel
+    fun connectToHost(targetHostId: String) {
+        val f = factory ?: return
+        activeHostIdForController = targetHostId
+
+        controllerDataChannel?.close()
+        controllerPeerConnection?.close()
+
+        val sessionRef = roomsRef.child(targetHostId).child("sessions").child(myDeviceId)
+        sessionRef.child("status").setValue("connecting")
+
+        val pc = f.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
+            override fun onIceCandidate(candidate: IceCandidate?) {
+                candidate ?: return
+                val map = mapOf(
+                    "sdpMid" to (candidate.sdpMid ?: ""),
+                    "sdpMLineIndex" to candidate.sdpMLineIndex,
+                    "candidate" to candidate.sdp
+                )
+                sessionRef.child("controllerCandidates").push().setValue(map)
+            }
+
+            override fun onAddStream(stream: MediaStream?) {
+                val track = stream?.videoTracks?.firstOrNull() ?: return
+                track.setEnabled(true)
+                remoteRenderer?.let { track.addSink(it) }
+                onRemoteVideoReady(track)
+                onStatus("Viewing host $targetHostId")
+            }
+
+            override fun onDataChannel(dc: DataChannel?) {
+                dc ?: return
+                controllerDataChannel = dc
+                attachDataChannelObserver(dc)
+            }
+
+            override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                onStatus("Peer ($targetHostId) ICE: ${state?.name ?: "UNKNOWN"}")
+                if (state == PeerConnection.IceConnectionState.CONNECTED) {
+                    sessionRef.child("status").setValue("active")
+                }
+            }
+            override fun onIceConnectionReceivingChange(receiving: Boolean) {}
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
+            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
+            override fun onRemoveStream(stream: MediaStream?) {}
+            override fun onRenegotiationNeeded() {}
+        }) ?: return
+
+        controllerPeerConnection = pc
+
+        localVideoTrack?.let { track ->
+            pc.addTrack(track, listOf("redstack_stream"))
         }
-        val dc = peerConnection?.createDataChannel("input", init)
+
+        val dcInit = DataChannel.Init().apply { ordered = true }
+        val dc = pc.createDataChannel("input", dcInit)
         if (dc != null) {
-            dataChannel = dc
+            controllerDataChannel = dc
             attachDataChannelObserver(dc)
         }
+
+        pc.createOffer(object : SdpAdapter() {
+            override fun onCreateSuccess(desc: SessionDescription?) {
+                desc ?: return
+                pc.setLocalDescription(SdpAdapter(), desc)
+                sessionRef.child("offer").setValue(
+                    mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description)
+                )
+                listenForAnswerFromHost(sessionRef, pc)
+                listenForCandidates(sessionRef.child("hostCandidates"), pc)
+                onStatus("Offer sent to $targetHostId")
+            }
+        }, MediaConstraints())
+    }
+
+    // Host side: listen for multiple controllers under rooms/<myDeviceId>/sessions
+    private fun listenForIncomingControllersAsHost() {
+        val sessionsRef = roomsRef.child(myDeviceId).child("sessions")
+        sessionsRef.addChildEventListener(object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val controllerId = snapshot.key ?: return
+                watchControllerOffer(controllerId, snapshot.ref)
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
+                val controllerId = snapshot.key ?: return
+                watchControllerOffer(controllerId, snapshot.ref)
+            }
+
+            override fun onChildRemoved(snapshot: DataSnapshot) {
+                val controllerId = snapshot.key ?: return
+                handledOffers.remove(controllerId)
+                hostDataChannels.remove(controllerId)?.close()
+                hostPeerConnections.remove(controllerId)?.close()
+                onStatus("Peer $controllerId disconnected")
+            }
+
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
+            override fun onCancelled(error: DatabaseError) {}
+        })
+    }
+
+    private fun watchControllerOffer(
+        controllerId: String,
+        sessionRef: com.google.firebase.database.DatabaseReference
+    ) {
+        sessionRef.child("offer").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val typeStr = snapshot.child("type").getValue(String::class.java) ?: return
+                val sdpStr = snapshot.child("sdp").getValue(String::class.java) ?: return
+                val fingerprint = "$controllerId:${sdpStr.hashCode()}"
+                if (!handledOffers.add(fingerprint)) return
+
+                val pc = createHostPeerConnectionForController(controllerId, sessionRef) ?: return
+                val remoteDesc = SessionDescription(
+                    SessionDescription.Type.fromCanonicalForm(typeStr),
+                    sdpStr
+                )
+                pc.setRemoteDescription(SdpAdapter(), remoteDesc)
+                pc.createAnswer(object : SdpAdapter() {
+                    override fun onCreateSuccess(desc: SessionDescription?) {
+                        desc ?: return
+                        pc.setLocalDescription(SdpAdapter(), desc)
+                        sessionRef.child("answer").setValue(
+                            mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description)
+                        )
+                        onStatus("Connected with peer $controllerId (Total: ${hostPeerConnections.size})")
+                    }
+                }, MediaConstraints())
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        })
+    }
+
+    private fun createHostPeerConnectionForController(
+        controllerId: String,
+        sessionRef: com.google.firebase.database.DatabaseReference
+    ): PeerConnection? {
+        val f = factory ?: return null
+        hostPeerConnections[controllerId]?.close()
+
+        val pc = f.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
+            override fun onIceCandidate(candidate: IceCandidate?) {
+                candidate ?: return
+                val map = mapOf(
+                    "sdpMid" to (candidate.sdpMid ?: ""),
+                    "sdpMLineIndex" to candidate.sdpMLineIndex,
+                    "candidate" to candidate.sdp
+                )
+                sessionRef.child("hostCandidates").push().setValue(map)
+            }
+
+            override fun onAddStream(stream: MediaStream?) {
+                val track = stream?.videoTracks?.firstOrNull() ?: return
+                track.setEnabled(true)
+                remoteRenderer?.let { track.addSink(it) }
+                onRemoteVideoReady(track)
+                onStatus("Receiving screen from $controllerId")
+            }
+
+            override fun onDataChannel(dc: DataChannel?) {
+                dc ?: return
+                hostDataChannels[controllerId] = dc
+                attachDataChannelObserver(dc)
+            }
+
+            override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                onStatus("Peer $controllerId ICE: ${state?.name ?: "UNKNOWN"}")
+            }
+            override fun onIceConnectionReceivingChange(receiving: Boolean) {}
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
+            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
+            override fun onRemoveStream(stream: MediaStream?) {}
+            override fun onRenegotiationNeeded() {}
+        }) ?: return null
+
+        hostPeerConnections[controllerId] = pc
+
+        localVideoTrack?.let { track ->
+            pc.addTrack(track, listOf("redstack_stream"))
+        }
+
+        listenForCandidates(sessionRef.child("controllerCandidates"), pc)
+        return pc
+    }
+
+    private fun listenForAnswerFromHost(
+        sessionRef: com.google.firebase.database.DatabaseReference,
+        pc: PeerConnection
+    ) {
+        sessionRef.child("answer").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val typeStr = snapshot.child("type").getValue(String::class.java) ?: return
+                val sdpStr = snapshot.child("sdp").getValue(String::class.java) ?: return
+                val remoteDesc = SessionDescription(
+                    SessionDescription.Type.fromCanonicalForm(typeStr),
+                    sdpStr
+                )
+                pc.setRemoteDescription(SdpAdapter(), remoteDesc)
+                onStatus("Session answer applied")
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        })
+    }
+
+    private fun listenForCandidates(
+        candidatesRef: com.google.firebase.database.DatabaseReference,
+        pc: PeerConnection
+    ) {
+        candidatesRef.addChildEventListener(object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val sdpMid = snapshot.child("sdpMid").getValue(String::class.java) ?: return
+                val index = snapshot.child("sdpMLineIndex").getValue(Int::class.java) ?: return
+                val cand = snapshot.child("candidate").getValue(String::class.java) ?: return
+                pc.addIceCandidate(IceCandidate(sdpMid, index, cand))
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
+            override fun onChildRemoved(snapshot: DataSnapshot) {}
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
+            override fun onCancelled(error: DatabaseError) {}
+        })
     }
 
     private fun attachDataChannelObserver(dc: DataChannel) {
@@ -205,7 +402,7 @@ class WebRtcSessionManager(
             put("x", xRatio.coerceIn(0f, 1f))
             put("y", yRatio.coerceIn(0f, 1f))
         }.toString()
-        sendRawData(payload)
+        broadcastDataChannel(payload)
     }
 
     fun sendSwipe(sx: Float, sy: Float, ex: Float, ey: Float, durationMs: Long) {
@@ -217,87 +414,21 @@ class WebRtcSessionManager(
             put("ey", ey.coerceIn(0f, 1f))
             put("duration", durationMs)
         }.toString()
-        sendRawData(payload)
+        broadcastDataChannel(payload)
     }
 
-    private fun sendRawData(message: String) {
-        val dc = dataChannel
-        if (dc == null || dc.state() != DataChannel.State.OPEN) return
+    private fun broadcastDataChannel(message: String) {
         val bytes = message.toByteArray(StandardCharsets.UTF_8)
-        val buf = DataChannel.Buffer(ByteBuffer.wrap(bytes), false)
-        dc.send(buf)
-    }
-
-    fun createAndSendOffer() {
-        val pc = peerConnection ?: return
-        val constraints = MediaConstraints()
-        pc.createOffer(object : SdpAdapter() {
-            override fun onCreateSuccess(desc: SessionDescription?) {
-                desc ?: return
-                pc.setLocalDescription(SdpAdapter(), desc)
-                roomRef.child("offer").setValue(
-                    mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description)
-                )
-                listenForAnswer()
-                onStatus("Offer sent to room $roomId")
+        controllerDataChannel?.let { dc ->
+            if (dc.state() == DataChannel.State.OPEN) {
+                dc.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))
             }
-        }, constraints)
-    }
-
-    fun listenForOfferAndCreateAnswer() {
-        val pc = peerConnection ?: return
-        roomRef.child("offer").addValueEventListener(object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val typeStr = snapshot.child("type").getValue(String::class.java) ?: return
-                val sdpStr = snapshot.child("sdp").getValue(String::class.java) ?: return
-                val remoteDesc = SessionDescription(SessionDescription.Type.fromCanonicalForm(typeStr), sdpStr)
-                pc.setRemoteDescription(SdpAdapter(), remoteDesc)
-                pc.createAnswer(object : SdpAdapter() {
-                    override fun onCreateSuccess(desc: SessionDescription?) {
-                        desc ?: return
-                        pc.setLocalDescription(SdpAdapter(), desc)
-                        roomRef.child("answer").setValue(
-                            mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description)
-                        )
-                        onStatus("Answer sent to room $roomId")
-                    }
-                }, MediaConstraints())
+        }
+        hostDataChannels.values.forEach { dc ->
+            if (dc.state() == DataChannel.State.OPEN) {
+                dc.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))
             }
-
-            override fun onCancelled(error: DatabaseError) {}
-        })
-    }
-
-    private fun listenForAnswer() {
-        val pc = peerConnection ?: return
-        roomRef.child("answer").addValueEventListener(object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val typeStr = snapshot.child("type").getValue(String::class.java) ?: return
-                val sdpStr = snapshot.child("sdp").getValue(String::class.java) ?: return
-                val remoteDesc = SessionDescription(SessionDescription.Type.fromCanonicalForm(typeStr), sdpStr)
-                pc.setRemoteDescription(SdpAdapter(), remoteDesc)
-                onStatus("Remote answer applied")
-            }
-
-            override fun onCancelled(error: DatabaseError) {}
-        })
-    }
-
-    private fun listenForRemoteCandidates() {
-        val pc = peerConnection ?: return
-        roomRef.child("candidates").addChildEventListener(object : ChildEventListener {
-            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
-                val sdpMid = snapshot.child("sdpMid").getValue(String::class.java) ?: return
-                val index = snapshot.child("sdpMLineIndex").getValue(Int::class.java) ?: return
-                val cand = snapshot.child("candidate").getValue(String::class.java) ?: return
-                pc.addIceCandidate(IceCandidate(sdpMid, index, cand))
-            }
-
-            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
-            override fun onChildRemoved(snapshot: DataSnapshot) {}
-            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
-            override fun onCancelled(error: DatabaseError) {}
-        })
+        }
     }
 
     fun release() {
@@ -307,8 +438,12 @@ class WebRtcSessionManager(
         screenCapturer?.dispose()
         localVideoTrack?.dispose()
         videoSource?.dispose()
-        dataChannel?.close()
-        peerConnection?.close()
+        controllerDataChannel?.close()
+        controllerPeerConnection?.close()
+        hostDataChannels.values.forEach { it.close() }
+        hostDataChannels.clear()
+        hostPeerConnections.values.forEach { it.close() }
+        hostPeerConnections.clear()
         surfaceTextureHelper?.dispose()
         factory?.dispose()
         eglBase.release()
