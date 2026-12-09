@@ -15,10 +15,12 @@ import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.RtpReceiver
 import org.webrtc.ScreenCapturerAndroid
+import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.SurfaceViewRenderer
@@ -72,7 +74,7 @@ class WebRtcSessionManager(
             override fun onIceCandidate(candidate: IceCandidate?) {
                 candidate ?: return
                 val map = mapOf(
-                    "sdpMid" to candidate.sdpMid,
+                    "sdpMid" to (candidate.sdpMid ?: ""),
                     "sdpMLineIndex" to candidate.sdpMLineIndex,
                     "candidate" to candidate.sdp
                 )
@@ -102,8 +104,8 @@ class WebRtcSessionManager(
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
-            override fun onAddStream(stream: org.webrtc.MediaStream?) {}
-            override fun onRemoveStream(stream: org.webrtc.MediaStream?) {}
+            override fun onAddStream(stream: MediaStream?) {}
+            override fun onRemoveStream(stream: MediaStream?) {}
             override fun onRenegotiationNeeded() {}
         })
 
@@ -145,7 +147,7 @@ class WebRtcSessionManager(
         val track = f.createVideoTrack("redstack_screen_track", source)
         track.setEnabled(true)
         localVideoTrack = track
-        pc.addTrack(track)
+        pc.addTrack(track, listOf("redstack_stream"))
         onStatus("Screen capturer started (${targetWidth}x${targetHeight} @20fps)")
     }
 
@@ -161,154 +163,165 @@ class WebRtcSessionManager(
     }
 
     private fun attachDataChannelObserver(dc: DataChannel) {
-        dc.registerObserver
-
-cat << 'EOF' > app/src/main/java/com/fcmawake/agent/MainActivity.kt
-package com.fcmawake.agent
-
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.Intent
-import android.media.projection.MediaProjectionManager
-import android.os.Bundle
-import android.provider.Settings
-import android.view.MotionEvent
-import android.widget.Button
-import android.widget.EditText
-import android.widget.TextView
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import org.webrtc.SurfaceViewRenderer
-import kotlin.math.abs
-
-class MainActivity : AppCompatActivity() {
-
-    private lateinit var tvDeviceId: TextView
-    private lateinit var tvStatus: TextView
-    private lateinit var etRemoteId: EditText
-    private lateinit var btnRequestSession: Button
-    private lateinit var btnOpenAccessibility: Button
-    private lateinit var remoteVideoView: SurfaceViewRenderer
-
-    private var myDeviceId: String = ""
-    private var sessionManager: WebRtcSessionManager? = null
-    private var downX = 0f
-    private var downY = 0f
-    private var downTime = 0L
-
-    private val projectionLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK && result.data != null) {
-                val serviceIntent = Intent(this, ScreenCaptureService::class.java)
-                startForegroundService(serviceIntent)
-
-                val mgr = ensureSessionManager(myDeviceId)
-                mgr.startScreenShare(result.data!!)
-                mgr.createAndSendOffer()
-            } else {
-                tvStatus.text = "Status: Screen share permission denied"
+        dc.registerObserver(object : DataChannel.Observer {
+            override fun onBufferedAmountChange(previousAmount: Long) {}
+            override fun onStateChange() {
+                onStatus("Input channel: ${dc.state().name}")
             }
-        }
 
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+            override fun onMessage(buffer: DataChannel.Buffer?) {
+                buffer ?: return
+                val bytes = ByteArray(buffer.data.remaining())
+                buffer.data.get(bytes)
+                val text = String(bytes, StandardCharsets.UTF_8)
+                handleIncomingInputJson(text)
+            }
+        })
+    }
 
-        tvDeviceId = findViewById(R.id.tvDeviceId)
-        tvStatus = findViewById(R.id.tvStatus)
-        etRemoteId = findViewById(R.id.etRemoteId)
-        btnRequestSession = findViewById(R.id.btnRequestSession)
-        btnOpenAccessibility = findViewById(R.id.btnOpenAccessibility)
-        remoteVideoView = findViewById(R.id.remoteVideoView)
-
-        myDeviceId = DeviceRegistry.generateNineDigitId()
-        tvDeviceId.text = myDeviceId
-
-        val mgr = ensureSessionManager(myDeviceId)
-        mgr.listenForOfferAndCreateAnswer()
-
-        DeviceRegistry.goOnline(myDeviceId) { ok ->
-            runOnUiThread {
-                tvStatus.text = if (ok) {
-                    "Status: Online in Firebase RTDB"
-                } else {
-                    "Status: RTDB registration failed"
+    private fun handleIncomingInputJson(rawJson: String) {
+        try {
+            val obj = JSONObject(rawJson)
+            val service = RemoteInputAccessibilityService.getInstance() ?: return
+            when (obj.optString("type")) {
+                "tap" -> {
+                    val x = obj.optDouble("x", 0.5).toFloat()
+                    val y = obj.optDouble("y", 0.5).toFloat()
+                    service.handleTap(x, y)
+                }
+                "swipe" -> {
+                    val sx = obj.optDouble("sx", 0.5).toFloat()
+                    val sy = obj.optDouble("sy", 0.7).toFloat()
+                    val ex = obj.optDouble("ex", 0.5).toFloat()
+                    val ey = obj.optDouble("ey", 0.3).toFloat()
+                    val dur = obj.optLong("duration", 200L)
+                    service.handleSwipe(sx, sy, ex, ey, dur)
                 }
             }
+        } catch (_: Exception) {
+            // Ignore malformed input payload
         }
+    }
 
-        btnRequestSession.setOnClickListener {
-            val targetId = etRemoteId.text.toString().trim()
-            if (targetId.length != 9) {
-                Toast.makeText(this, "Enter valid 9-digit ID", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
+    fun sendTap(xRatio: Float, yRatio: Float) {
+        val payload = JSONObject().apply {
+            put("type", "tap")
+            put("x", xRatio.coerceIn(0f, 1f))
+            put("y", yRatio.coerceIn(0f, 1f))
+        }.toString()
+        sendRawData(payload)
+    }
+
+    fun sendSwipe(sx: Float, sy: Float, ex: Float, ey: Float, durationMs: Long) {
+        val payload = JSONObject().apply {
+            put("type", "swipe")
+            put("sx", sx.coerceIn(0f, 1f))
+            put("sy", sy.coerceIn(0f, 1f))
+            put("ex", ex.coerceIn(0f, 1f))
+            put("ey", ey.coerceIn(0f, 1f))
+            put("duration", durationMs)
+        }.toString()
+        sendRawData(payload)
+    }
+
+    private fun sendRawData(message: String) {
+        val dc = dataChannel
+        if (dc == null || dc.state() != DataChannel.State.OPEN) return
+        val bytes = message.toByteArray(StandardCharsets.UTF_8)
+        val buf = DataChannel.Buffer(ByteBuffer.wrap(bytes), false)
+        dc.send(buf)
+    }
+
+    fun createAndSendOffer() {
+        val pc = peerConnection ?: return
+        val constraints = MediaConstraints()
+        pc.createOffer(object : SdpAdapter() {
+            override fun onCreateSuccess(desc: SessionDescription?) {
+                desc ?: return
+                pc.setLocalDescription(SdpAdapter(), desc)
+                roomRef.child("offer").setValue(
+                    mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description)
+                )
+                listenForAnswer()
+                onStatus("Offer sent to room $roomId")
             }
-            DeviceRegistry.sendConnectionRequest(targetId, myDeviceId)
-            requestScreenCapture()
-        }
+        }, constraints)
+    }
 
-        btnOpenAccessibility.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-
-        remoteVideoView.setOnTouchListener { v, event ->
-            val w = v.width.toFloat()
-            val h = v.height.toFloat()
-            if (w <= 0f || h <= 0f) return@setOnTouchListener false
-
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.x
-                    downY = event.y
-                    downTime = System.currentTimeMillis()
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val dx = event.x - downX
-                    val dy = event.y - downY
-                    val dt = (System.currentTimeMillis() - downTime).coerceAtLeast(100L)
-                    val sx = (downX / w).coerceIn(0f, 1f)
-                    val sy = (downY / h).coerceIn(0f, 1f)
-                    val ex = (event.x / w).coerceIn(0f, 1f)
-                    val ey = (event.y / h).coerceIn(0f, 1f)
-
-                    if (abs(dx) < 18f && abs(dy) < 18f) {
-                        sessionManager?.sendTap(ex, ey)
-                        RemoteInputAccessibilityService.getInstance()?.handleTap(ex, ey)
-                    } else {
-                        sessionManager?.sendSwipe(sx, sy, ex, ey, dt)
-                        RemoteInputAccessibilityService.getInstance()
-                            ?.handleSwipe(sx, sy, ex, ey, dt)
+    fun listenForOfferAndCreateAnswer() {
+        val pc = peerConnection ?: return
+        roomRef.child("offer").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val typeStr = snapshot.child("type").getValue(String::class.java) ?: return
+                val sdpStr = snapshot.child("sdp").getValue(String::class.java) ?: return
+                val remoteDesc = SessionDescription(SessionDescription.Type.fromCanonicalForm(typeStr), sdpStr)
+                pc.setRemoteDescription(SdpAdapter(), remoteDesc)
+                pc.createAnswer(object : SdpAdapter() {
+                    override fun onCreateSuccess(desc: SessionDescription?) {
+                        desc ?: return
+                        pc.setLocalDescription(SdpAdapter(), desc)
+                        roomRef.child("answer").setValue(
+                            mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description)
+                        )
+                        onStatus("Answer sent to room $roomId")
                     }
-                    true
-                }
-                else -> false
+                }, MediaConstraints())
             }
-        }
+
+            override fun onCancelled(error: DatabaseError) {}
+        })
     }
 
-    private fun ensureSessionManager(roomId: String): WebRtcSessionManager {
-        sessionManager?.let { return it }
-        return WebRtcSessionManager(
-            context = applicationContext,
-            roomId = roomId,
-            onStatus = { status -> runOnUiThread { tvStatus.text = "Status: $status" } },
-            onRemoteVideoReady = { /* Track attached to remoteVideoView */ }
-        ).also {
-            it.init(remoteVideoView)
-            sessionManager = it
-        }
+    private fun listenForAnswer() {
+        val pc = peerConnection ?: return
+        roomRef.child("answer").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val typeStr = snapshot.child("type").getValue(String::class.java) ?: return
+                val sdpStr = snapshot.child("sdp").getValue(String::class.java) ?: return
+                val remoteDesc = SessionDescription(SessionDescription.Type.fromCanonicalForm(typeStr), sdpStr)
+                pc.setRemoteDescription(SdpAdapter(), remoteDesc)
+                onStatus("Remote answer applied")
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        })
     }
 
-    private fun requestScreenCapture() {
-        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projectionLauncher.launch(mpm.createScreenCaptureIntent())
+    private fun listenForRemoteCandidates() {
+        val pc = peerConnection ?: return
+        roomRef.child("candidates").addChildEventListener(object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val sdpMid = snapshot.child("sdpMid").getValue(String::class.java) ?: return
+                val index = snapshot.child("sdpMLineIndex").getValue(Int::class.java) ?: return
+                val cand = snapshot.child("candidate").getValue(String::class.java) ?: return
+                pc.addIceCandidate(IceCandidate(sdpMid, index, cand))
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
+            override fun onChildRemoved(snapshot: DataSnapshot) {}
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
+            override fun onCancelled(error: DatabaseError) {}
+        })
     }
 
-    override fun onDestroy() {
-        sessionManager?.release()
-        super.onDestroy()
+    fun release() {
+        try {
+            screenCapturer?.stopCapture()
+        } catch (_: Exception) {}
+        screenCapturer?.dispose()
+        localVideoTrack?.dispose()
+        videoSource?.dispose()
+        dataChannel?.close()
+        peerConnection?.close()
+        surfaceTextureHelper?.dispose()
+        factory?.dispose()
+        eglBase.release()
+    }
+
+    private open class SdpAdapter : SdpObserver {
+        override fun onCreateSuccess(p0: SessionDescription?) {}
+        override fun onSetSuccess() {}
+        override fun onCreateFailure(p0: String?) {}
+        override fun onSetFailure(p0: String?) {}
     }
 }
