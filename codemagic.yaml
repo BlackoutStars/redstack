@@ -2,6 +2,8 @@ workflows:
   android-native-debug:
     name: RedStack Native Android APK
     max_build_duration: 60
+    environment:
+      java: 17
     scripts:
       - name: Generate Gradle Wrapper if missing & build debug APK
         script: |
@@ -9,6 +11,12 @@ workflows:
             gradle wrapper --gradle-version 8.2 --distribution-type bin
           fi
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --console=plain > build.log 2>&1
+          EXIT_CODE=$?
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "=== EXACT ERRORS ==="
+            grep -E "(^e: |error:|FAILURE:|What went wrong:|Execution failed for task)" build.log -A 5 || tail -n 40 build.log
+            exit $EXIT_CODE
+          fi
     artifacts:
       - app/build/outputs/**/*.apk
