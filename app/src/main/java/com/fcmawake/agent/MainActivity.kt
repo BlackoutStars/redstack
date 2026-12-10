@@ -30,8 +30,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnOpenAccessibility: Button
     private lateinit var btnBack: Button
     private lateinit var btnHome: Button
-    private lateinit var btnScrollUp: Button
-    private lateinit var btnScrollDown: Button
     private lateinit var remoteVideoView: SurfaceViewRenderer
 
     private var myDeviceId: String = ""
@@ -76,8 +74,6 @@ class MainActivity : AppCompatActivity() {
         btnOpenAccessibility = findViewById(R.id.btnOpenAccessibility)
         btnBack = findViewById(R.id.btnBack)
         btnHome = findViewById(R.id.btnHome)
-        btnScrollUp = findViewById(R.id.btnScrollUp)
-        btnScrollDown = findViewById(R.id.btnScrollDown)
         remoteVideoView = findViewById(R.id.remoteVideoView)
 
         myDeviceId = DeviceRegistry.generateNineDigitId()
@@ -86,7 +82,7 @@ class MainActivity : AppCompatActivity() {
         btnCopyId.setOnClickListener {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("RedStack ID", myDeviceId))
-            Toast.makeText(this, "Copied ID: $myDeviceId", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Copied: $myDeviceId", Toast.LENGTH_SHORT).show()
         }
 
         ensureSessionManager()
@@ -129,8 +125,6 @@ class MainActivity : AppCompatActivity() {
 
         btnBack.setOnClickListener { sessionManager?.sendAction("back") }
         btnHome.setOnClickListener { sessionManager?.sendAction("home") }
-        btnScrollUp.setOnClickListener { sessionManager?.sendSwipe(0.5f, 0.3f, 0.5f, 0.75f, 240L) }
-        btnScrollDown.setOnClickListener { sessionManager?.sendSwipe(0.5f, 0.75f, 0.5f, 0.3f, 240L) }
 
         remoteVideoView.setOnTouchListener { v, event ->
             val w = v.width.toFloat()

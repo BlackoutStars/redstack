@@ -9,9 +9,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="18dp">
 
-        <!-- Top Header -->
+        <!-- Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -34,24 +34,24 @@
                 android:background="@drawable/bg_id_pill"
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="6dp"
-                android:text="Connecting..."
+                android:text="Online"
                 android:textColor="@color/rs_text_primary"
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- My ID & Host Screen Share Card -->
+        <!-- Your ID Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="16dp"
             android:background="@drawable/bg_card"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="18dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="THIS DEVICE ID"
+                android:text="YOUR ID"
                 android:textColor="@color/rs_text_secondary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -71,7 +71,7 @@
                     android:text="---------"
                     android:textColor="@color/rs_crimson"
                     android:textIsSelectable="true"
-                    android:textSize="30sp"
+                    android:textSize="32sp"
                     android:textStyle="bold" />
 
                 <com.google.android.material.button.MaterialButton
@@ -82,56 +82,21 @@
                     android:text="Copy"
                     android:textColor="@color/rs_text_primary" />
             </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnShareOnly"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Share Screen"
-                    android:textColor="@color/rs_text_primary" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnOpenAccessibility"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Accessibility"
-                    android:textColor="@color/rs_text_primary" />
-            </LinearLayout>
         </LinearLayout>
 
-        <!-- Remote Control Connection Card -->
+        <!-- Remote Connect Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:background="@drawable/bg_card"
             android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="REMOTE ACCESS"
-                android:textColor="@color/rs_text_secondary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+            android:padding="18dp">
 
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:hint="Enter 9-digit Remote ID"
+                android:hint="Remote 9-Digit ID"
                 android:textColorHint="@color/rs_text_secondary">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -144,35 +109,44 @@
                     android:textSize="18sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRequestSession"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="12dp"
+                android:backgroundTint="@color/rs_crimson"
+                android:text="Connect"
+                android:textColor="@color/rs_text_primary"
+                android:textStyle="bold" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRequestSession"
+                    android:id="@+id/btnShareOnly"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="2"
-                    android:backgroundTint="@color/rs_crimson"
-                    android:text="Connect"
-                    android:textColor="@color/rs_text_primary"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDisconnect"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="10dp"
+                    android:layout_height="42dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="End"
+                    android:text="Share Screen"
+                    android:textColor="@color/rs_text_primary" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOpenAccessibility"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/rs_surface_elevated"
+                    android:text="Accessibility"
                     android:textColor="@color/rs_text_primary" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Live Screen & Control Pad -->
+        <!-- Screen View -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -181,21 +155,11 @@
             android:orientation="vertical"
             android:padding="12dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="REMOTE SCREEN (TAP / LONG-PRESS / SWIPE)"
-                android:textColor="@color/rs_text_secondary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
             <org.webrtc.SurfaceViewRenderer
                 android:id="@+id/remoteVideoView"
                 android:layout_width="match_parent"
-                android:layout_height="420dp" />
+                android:layout_height="380dp" />
 
-            <!-- Quick Remote Actions -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -205,44 +169,30 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnBack"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
+                    android:layout_height="40dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/rs_surface_elevated"
                     android:text="Back"
-                    android:textSize="12sp"
                     android:textColor="@color/rs_text_primary" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnHome"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="6dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/rs_surface_elevated"
                     android:text="Home"
-                    android:textSize="12sp"
                     android:textColor="@color/rs_text_primary" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnScrollUp"
+                    android:id="@+id/btnDisconnect"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="6dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Up"
-                    android:textSize="12sp"
-                    android:textColor="@color/rs_text_primary" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnScrollDown"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Down"
-                    android:textSize="12sp"
+                    android:text="End"
                     android:textColor="@color/rs_text_primary" />
             </LinearLayout>
         </LinearLayout>
