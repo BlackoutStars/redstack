@@ -1,8 +1,11 @@
 package com.fcmawake.agent
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjection
+import android.os.Handler
+import android.os.Looper
 import android.util.DisplayMetrics
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
@@ -18,6 +21,7 @@ import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.RendererCommon
 import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
@@ -33,8 +37,9 @@ class WebRtcSessionManager(
     private val context: Context,
     private val myDeviceId: String,
     private val onStatus: (String) -> Unit,
-    private val onRemoteVideoReady: (VideoTrack) -> Unit
+    private val onRemoteVideoReady: (Boolean) -> Unit
 ) {
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val eglBase: EglBase = EglBase.create()
     private var factory: PeerConnectionFactory? = null
     private var videoSource: VideoSource? = null
@@ -42,6 +47,7 @@ class WebRtcSessionManager(
     private var screenCapturer: ScreenCapturerAndroid? = null
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
     private var remoteRenderer: SurfaceViewRenderer? = null
+    private var remoteTrack: VideoTrack? = null
 
     private var activeHostIdForController: String? = null
     private var controllerPeerConnection: PeerConnection? = null
@@ -56,7 +62,8 @@ class WebRtcSessionManager(
     private val rtcConfig by lazy {
         PeerConnection.RTCConfiguration(
             listOf(
-                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
+                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
+                PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
             )
         ).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -65,8 +72,13 @@ class WebRtcSessionManager(
 
     fun init(renderer: SurfaceViewRenderer?) {
         remoteRenderer = renderer
-        renderer?.init(eglBase.eglBaseContext, null)
-        renderer?.setMirror(false)
+        renderer?.apply {
+            setZOrderMediaOverlay(true)
+            init(eglBase.eglBaseContext, null)
+            setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+            setMirror(false)
+            setEnableHardwareScaler(true)
+        }
 
         val initOptions = PeerConnectionFactory.InitializationOptions.builder(context)
             .createInitializationOptions()
@@ -91,13 +103,13 @@ class WebRtcSessionManager(
             projectionData,
             object : MediaProjection.Callback() {
                 override fun onStop() {
-                    onStatus("Screen capture stopped")
+                    onStatus("Screen Share Stopped")
                 }
             }
         )
         screenCapturer = capturer
 
-        val helper = SurfaceTextureHelper.create("ScreenCaptureThread", eglBase.eglBaseContext)
+        val helper = SurfaceTextureHelper.create("RedStackCaptureThread", eglBase.eglBaseContext)
         surfaceTextureHelper = helper
 
         val source = f.createVideoSource(true)
@@ -108,34 +120,50 @@ class WebRtcSessionManager(
         val targetWidth = 720
         val targetHeight = if (metrics.widthPixels > 0) {
             ((metrics.heightPixels.toFloat() / metrics.widthPixels.toFloat()) * targetWidth)
-                .toInt().coerceAtLeast(480)
+                .toInt().coerceIn(640, 1600)
         } else {
             1280
         }
-        capturer.startCapture(targetWidth, targetHeight, 20)
+        capturer.startCapture(targetWidth, targetHeight, 24)
 
         val track = f.createVideoTrack("redstack_screen_track", source)
         track.setEnabled(true)
         localVideoTrack = track
 
-        // Attach local screen track to any already-connected controller peers
         hostPeerConnections.values.forEach { pc ->
             pc.addTrack(track, listOf("redstack_stream"))
         }
 
-        onStatus("Screen share active (${targetWidth}x${targetHeight} @20fps)")
+        onStatus("Sharing Screen (${targetWidth}x${targetHeight})")
     }
 
-    // Controller side: connect to targetHostId and stream controller's screen + input channel
+    fun stopScreenShare() {
+        try {
+            screenCapturer?.stopCapture()
+        } catch (_: Exception) {}
+        screenCapturer?.dispose()
+        screenCapturer = null
+        localVideoTrack?.dispose()
+        localVideoTrack = null
+        videoSource?.dispose()
+        videoSource = null
+        surfaceTextureHelper?.dispose()
+        surfaceTextureHelper = null
+        onStatus("Online")
+    }
+
     fun connectToHost(targetHostId: String) {
         val f = factory ?: return
         activeHostIdForController = targetHostId
 
         controllerDataChannel?.close()
+        controllerDataChannel = null
         controllerPeerConnection?.close()
+        controllerPeerConnection = null
 
         val sessionRef = roomsRef.child(targetHostId).child("sessions").child(myDeviceId)
         sessionRef.child("status").setValue("connecting")
+        onStatus("Connecting to $targetHostId...")
 
         val pc = f.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
             override fun onIceCandidate(candidate: IceCandidate?) {
@@ -150,10 +178,7 @@ class WebRtcSessionManager(
 
             override fun onAddStream(stream: MediaStream?) {
                 val track = stream?.videoTracks?.firstOrNull() ?: return
-                track.setEnabled(true)
-                remoteRenderer?.let { track.addSink(it) }
-                onRemoteVideoReady(track)
-                onStatus("Viewing host $targetHostId")
+                attachRemoteTrack(track, targetHostId)
             }
 
             override fun onDataChannel(dc: DataChannel?) {
@@ -164,23 +189,30 @@ class WebRtcSessionManager(
 
             override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
-                onStatus("Peer ($targetHostId) ICE: ${state?.name ?: "UNKNOWN"}")
-                if (state == PeerConnection.IceConnectionState.CONNECTED) {
-                    sessionRef.child("status").setValue("active")
+                when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED -> {
+                        sessionRef.child("status").setValue("active")
+                        onStatus("Connected ($targetHostId)")
+                    }
+                    PeerConnection.IceConnectionState.DISCONNECTED,
+                    PeerConnection.IceConnectionState.FAILED,
+                    PeerConnection.IceConnectionState.CLOSED -> {
+                        onStatus("Disconnected")
+                        mainHandler.post { onRemoteVideoReady(false) }
+                    }
+                    else -> {}
                 }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
-            override fun onRemoveStream(stream: MediaStream?) {}
+            override fun onRemoveStream(stream: MediaStream?) {
+                mainHandler.post { onRemoteVideoReady(false) }
+            }
             override fun onRenegotiationNeeded() {}
         }) ?: return
 
         controllerPeerConnection = pc
-
-        localVideoTrack?.let { track ->
-            pc.addTrack(track, listOf("redstack_stream"))
-        }
 
         val dcInit = DataChannel.Init().apply { ordered = true }
         val dc = pc.createDataChannel("input", dcInit)
@@ -198,12 +230,24 @@ class WebRtcSessionManager(
                 )
                 listenForAnswerFromHost(sessionRef, pc)
                 listenForCandidates(sessionRef.child("hostCandidates"), pc)
-                onStatus("Offer sent to $targetHostId")
             }
         }, MediaConstraints())
     }
 
-    // Host side: listen for multiple controllers under rooms/<myDeviceId>/sessions
+    private fun attachRemoteTrack(track: VideoTrack, hostId: String) {
+        remoteTrack = track
+        track.setEnabled(true)
+        mainHandler.post {
+            remoteRenderer?.let { renderer ->
+                try {
+                    track.addSink(renderer)
+                } catch (_: Exception) {}
+            }
+            onRemoteVideoReady(true)
+            onStatus("Live View: $hostId")
+        }
+    }
+
     private fun listenForIncomingControllersAsHost() {
         val sessionsRef = roomsRef.child(myDeviceId).child("sessions")
         sessionsRef.addChildEventListener(object : ChildEventListener {
@@ -219,10 +263,10 @@ class WebRtcSessionManager(
 
             override fun onChildRemoved(snapshot: DataSnapshot) {
                 val controllerId = snapshot.key ?: return
-                handledOffers.remove(controllerId)
+                handledOffers.removeAll { it.startsWith("$controllerId:") }
                 hostDataChannels.remove(controllerId)?.close()
                 hostPeerConnections.remove(controllerId)?.close()
-                onStatus("Peer $controllerId disconnected")
+                onStatus("Peer $controllerId Left")
             }
 
             override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
@@ -254,7 +298,7 @@ class WebRtcSessionManager(
                         sessionRef.child("answer").setValue(
                             mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description)
                         )
-                        onStatus("Connected with peer $controllerId (Total: ${hostPeerConnections.size})")
+                        onStatus("Controlled by $controllerId")
                     }
                 }, MediaConstraints())
             }
@@ -281,13 +325,7 @@ class WebRtcSessionManager(
                 sessionRef.child("hostCandidates").push().setValue(map)
             }
 
-            override fun onAddStream(stream: MediaStream?) {
-                val track = stream?.videoTracks?.firstOrNull() ?: return
-                track.setEnabled(true)
-                remoteRenderer?.let { track.addSink(it) }
-                onRemoteVideoReady(track)
-                onStatus("Receiving screen from $controllerId")
-            }
+            override fun onAddStream(stream: MediaStream?) {}
 
             override fun onDataChannel(dc: DataChannel?) {
                 dc ?: return
@@ -297,7 +335,9 @@ class WebRtcSessionManager(
 
             override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
-                onStatus("Peer $controllerId ICE: ${state?.name ?: "UNKNOWN"}")
+                if (state == PeerConnection.IceConnectionState.CONNECTED) {
+                    onStatus("Streaming to $controllerId")
+                }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
@@ -329,7 +369,6 @@ class WebRtcSessionManager(
                     sdpStr
                 )
                 pc.setRemoteDescription(SdpAdapter(), remoteDesc)
-                onStatus("Session answer applied")
             }
 
             override fun onCancelled(error: DatabaseError) {}
@@ -358,9 +397,7 @@ class WebRtcSessionManager(
     private fun attachDataChannelObserver(dc: DataChannel) {
         dc.registerObserver(object : DataChannel.Observer {
             override fun onBufferedAmountChange(previousAmount: Long) {}
-            override fun onStateChange() {
-                onStatus("Input channel: ${dc.state().name}")
-            }
+            override fun onStateChange() {}
 
             override fun onMessage(buffer: DataChannel.Buffer?) {
                 buffer ?: return
@@ -382,18 +419,28 @@ class WebRtcSessionManager(
                     val y = obj.optDouble("y", 0.5).toFloat()
                     service.handleTap(x, y)
                 }
+                "long_press" -> {
+                    val x = obj.optDouble("x", 0.5).toFloat()
+                    val y = obj.optDouble("y", 0.5).toFloat()
+                    val dur = obj.optLong("duration", 650L)
+                    service.handleSwipe(x, y, x, y, dur)
+                }
                 "swipe" -> {
                     val sx = obj.optDouble("sx", 0.5).toFloat()
                     val sy = obj.optDouble("sy", 0.7).toFloat()
                     val ex = obj.optDouble("ex", 0.5).toFloat()
                     val ey = obj.optDouble("ey", 0.3).toFloat()
-                    val dur = obj.optLong("duration", 200L)
+                    val dur = obj.optLong("duration", 220L)
                     service.handleSwipe(sx, sy, ex, ey, dur)
                 }
+                "action" -> {
+                    when (obj.optString("name")) {
+                        "back" -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                        "home" -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                    }
+                }
             }
-        } catch (_: Exception) {
-            // Ignore malformed input payload
-        }
+        } catch (_: Exception) {}
     }
 
     fun sendTap(xRatio: Float, yRatio: Float) {
@@ -402,7 +449,17 @@ class WebRtcSessionManager(
             put("x", xRatio.coerceIn(0f, 1f))
             put("y", yRatio.coerceIn(0f, 1f))
         }.toString()
-        broadcastDataChannel(payload)
+        sendToActiveControllerChannel(payload)
+    }
+
+    fun sendLongPress(xRatio: Float, yRatio: Float, durationMs: Long = 650L) {
+        val payload = JSONObject().apply {
+            put("type", "long_press")
+            put("x", xRatio.coerceIn(0f, 1f))
+            put("y", yRatio.coerceIn(0f, 1f))
+            put("duration", durationMs)
+        }.toString()
+        sendToActiveControllerChannel(payload)
     }
 
     fun sendSwipe(sx: Float, sy: Float, ex: Float, ey: Float, durationMs: Long) {
@@ -414,37 +471,51 @@ class WebRtcSessionManager(
             put("ey", ey.coerceIn(0f, 1f))
             put("duration", durationMs)
         }.toString()
-        broadcastDataChannel(payload)
+        sendToActiveControllerChannel(payload)
     }
 
-    private fun broadcastDataChannel(message: String) {
+    fun sendAction(actionName: String) {
+        val payload = JSONObject().apply {
+            put("type", "action")
+            put("name", actionName)
+        }.toString()
+        sendToActiveControllerChannel(payload)
+    }
+
+    private fun sendToActiveControllerChannel(message: String) {
         val bytes = message.toByteArray(StandardCharsets.UTF_8)
         controllerDataChannel?.let { dc ->
             if (dc.state() == DataChannel.State.OPEN) {
                 dc.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))
             }
         }
-        hostDataChannels.values.forEach { dc ->
-            if (dc.state() == DataChannel.State.OPEN) {
-                dc.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))
-            }
+    }
+
+    fun disconnectSession() {
+        activeHostIdForController?.let { hostId ->
+            roomsRef.child(hostId).child("sessions").child(myDeviceId).removeValue()
         }
+        activeHostIdForController = null
+        controllerDataChannel?.close()
+        controllerDataChannel = null
+        controllerPeerConnection?.close()
+        controllerPeerConnection = null
+        remoteTrack = null
+        mainHandler.post { onRemoteVideoReady(false) }
+        onStatus("Online")
     }
 
     fun release() {
-        try {
-            screenCapturer?.stopCapture()
-        } catch (_: Exception) {}
-        screenCapturer?.dispose()
-        localVideoTrack?.dispose()
-        videoSource?.dispose()
+        stopScreenShare()
         controllerDataChannel?.close()
         controllerPeerConnection?.close()
         hostDataChannels.values.forEach { it.close() }
         hostDataChannels.clear()
         hostPeerConnections.values.forEach { it.close() }
         hostPeerConnections.clear()
-        surfaceTextureHelper?.dispose()
+        try {
+            remoteRenderer?.release()
+        } catch (_: Exception) {}
         factory?.dispose()
         eglBase.release()
     }
