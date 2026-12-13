@@ -51,18 +51,21 @@ class MainActivity : AppCompatActivity() {
     private val projectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK && result.data != null) {
+                val captureIntent = Intent(result.data!!)
+                val shouldConnectAfterCapture = !startHostCaptureForSelf
+                val targetId = pendingTargetHostId
                 try {
                     val serviceIntent = Intent(this, ScreenCaptureService::class.java)
                     startForegroundService(serviceIntent)
                 } catch (_: Exception) {}
 
-                val mgr = ensureSessionManager()
-                mgr.startScreenShare(result.data!!)
-                if (!startHostCaptureForSelf) {
-                    pendingTargetHostId?.let { targetId ->
+                window.decorView.postDelayed({
+                    val mgr = ensureSessionManager()
+                    mgr.startScreenShare(captureIntent)
+                    if (shouldConnectAfterCapture && !targetId.isNullOrBlank()) {
                         mgr.connectToHost(targetId)
                     }
-                }
+                }, 300L)
             } else {
                 updateStatus("Permission Denied")
             }
