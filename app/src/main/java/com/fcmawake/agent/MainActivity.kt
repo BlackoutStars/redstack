@@ -8,8 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.MotionEvent
 import android.view.View
@@ -213,6 +215,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        startBackgroundKeepAliveService()
+        requestBatteryOptimizationExemptionIfNeeded()
         requestStartupPermissions()
     }
 
@@ -303,6 +307,27 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             updateStatus("Capture Unavailable")
         }
+    }
+
+
+    private fun startBackgroundKeepAliveService() {
+        try {
+            startForegroundService(Intent(this, ScreenCaptureService::class.java))
+        } catch (_: Exception) {}
+    }
+
+    private fun requestBatteryOptimizationExemptionIfNeeded() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                }
+            }
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
