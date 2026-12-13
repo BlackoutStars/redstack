@@ -11,11 +11,11 @@ workflows:
             gradle wrapper --gradle-version 8.2 --distribution-type bin
           fi
           chmod +x gradlew
-          ./gradlew assembleDebug --console=plain > build.log 2>&1
+          ./gradlew clean assembleDebug --no-daemon --stacktrace --console=plain > build.log 2>&1
           EXIT_CODE=$?
           if [ $EXIT_CODE -ne 0 ]; then
-            echo "=== EXACT ERRORS ==="
-            grep -E "(^e: |error:|FAILURE:|What went wrong:|Execution failed for task)" build.log -A 5 || tail -n 40 build.log
+            echo "=== EXACT ROOT CAUSE ==="
+            grep -E "(Caused by:|Failed to process:|Execution failed for task)" build.log -A 8 || tail -n 60 build.log
             exit $EXIT_CODE
           fi
     artifacts:
