@@ -21,7 +21,6 @@ import org.webrtc.MediaStream
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.RendererCommon
-import org.webrtc.RtpReceiver
 import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
@@ -242,13 +241,6 @@ class WebRtcSessionManager(
                     "candidate" to candidate.sdp
                 )
                 sessionRef.child("controllerCandidates").push().setValue(map)
-            }
-
-            override fun onTrack(transceiver: RtpReceiver?) {
-                val track = transceiver?.track()
-                if (track is VideoTrack) {
-                    attachRemoteTrack(track, targetHostId)
-                }
             }
 
             override fun onAddStream(stream: MediaStream?) {
