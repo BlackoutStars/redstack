@@ -26,34 +26,38 @@ class ScreenCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun promoteToForeground() {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                1001,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
-        } else {
-            startForeground(1001, notification)
-        }
+        try {
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    1001,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                )
+            } else {
+                startForeground(1001, notification)
+            }
+        } catch (_: Exception) {}
     }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val mgr = getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                "redstack_capture",
-                "RedStack Screen Share",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            mgr?.createNotificationChannel(channel)
+            try {
+                val mgr = getSystemService(NotificationManager::class.java)
+                val channel = NotificationChannel(
+                    "redstack_capture",
+                    "RedStack Service",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+                mgr?.createNotificationChannel(channel)
+            } catch (_: Exception) {}
         }
     }
 
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, "redstack_capture")
             .setContentTitle("RedStack")
-            .setContentText("Screen capture active")
+            .setContentText("Remote session ready")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)
             .build()

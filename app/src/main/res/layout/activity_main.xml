@@ -45,7 +45,7 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- Your ID Card -->
+            <!-- Your Permanent ID Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -90,7 +90,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Remote Connect Card -->
+            <!-- Direct Remote Connect Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -194,9 +194,19 @@
                 android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnReconnectStage"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:backgroundTint="@color/rs_surface_elevated"
+                android:text="Sync"
+                android:textColor="@color/rs_text_primary"
+                android:textSize="11sp" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnToggleFill"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
+                android:layout_marginStart="6dp"
                 android:backgroundTint="@color/rs_surface_elevated"
                 android:text="Fit/Fill"
                 android:textColor="@color/rs_text_primary"
@@ -213,8 +223,9 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Remote Video Canvas -->
+        <!-- Remote Video Canvas + Touch Pulse -->
         <FrameLayout
+            android:id="@+id/stageCanvasContainer"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
@@ -224,6 +235,13 @@
                 android:id="@+id/remoteVideoView"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
+
+            <View
+                android:id="@+id/touchPulseView"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_id_pill"
+                android:visibility="gone" />
         </FrameLayout>
 
         <!-- Clean Bottom Controls -->
