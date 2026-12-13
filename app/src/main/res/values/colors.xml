@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="rs_bg_dark">#08090D</color>
-    <color name="rs_surface">#11141D</color>
-    <color name="rs_surface_elevated">#181C28</color>
-    <color name="rs_border">#23293A</color>
+    <color name="rs_bg_dark">#07080C</color>
+    <color name="rs_surface">#10131C</color>
+    <color name="rs_surface_elevated">#171C29</color>
+    <color name="rs_border">#22283A</color>
     <color name="rs_crimson">#E11D48</color>
-    <color name="rs_crimson_dark">#9F1239</color>
+    <color name="rs_crimson_bright">#FB7185</color>
+    <color name="rs_crimson_dark">#881337</color>
     <color name="rs_crimson_soft">#26E11D48</color>
     <color name="rs_text_primary">#F8FAFC</color>
     <color name="rs_text_secondary">#94A3B8</color>

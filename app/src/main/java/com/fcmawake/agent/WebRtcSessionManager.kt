@@ -1,6 +1,5 @@
 package com.fcmawake.agent
 
-import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjection
@@ -51,6 +50,7 @@ class WebRtcSessionManager(
     private var remoteRenderer: SurfaceViewRenderer? = null
     private var rendererInitialized: Boolean = false
     private var attachedRemoteTrack: VideoTrack? = null
+    private var fillScreenMode: Boolean = false
 
     private var activeHostIdForController: String? = null
     private var controllerPeerConnection: PeerConnection? = null
@@ -97,11 +97,25 @@ class WebRtcSessionManager(
         val renderer = remoteRenderer ?: return
         if (!rendererInitialized) {
             renderer.init(eglBase.eglBaseContext, null)
-            renderer.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+            renderer.setScalingType(
+                if (fillScreenMode) RendererCommon.ScalingType.SCALE_ASPECT_FILL
+                else RendererCommon.ScalingType.SCALE_ASPECT_FIT
+            )
             renderer.setMirror(false)
             renderer.setEnableHardwareScaler(true)
             rendererInitialized = true
         }
+    }
+
+    fun toggleFillMode(): Boolean {
+        fillScreenMode = !fillScreenMode
+        mainHandler.post {
+            remoteRenderer?.setScalingType(
+                if (fillScreenMode) RendererCommon.ScalingType.SCALE_ASPECT_FILL
+                else RendererCommon.ScalingType.SCALE_ASPECT_FIT
+            )
+        }
+        return fillScreenMode
     }
 
     fun startScreenShare(projectionData: Intent) {
@@ -133,7 +147,7 @@ class WebRtcSessionManager(
         } else {
             1280
         }
-        capturer.startCapture(targetWidth, targetHeight, 20)
+        capturer.startCapture(targetWidth, targetHeight, 24)
 
         val track = f.createVideoTrack("redstack_screen_track", source)
         track.setEnabled(true)
@@ -144,7 +158,7 @@ class WebRtcSessionManager(
             renegotiateHostSession(controllerId, pc)
         }
 
-        onStatus("Sharing Screen ($targetWidth x $targetHeight)")
+        onStatus("Sharing ($targetWidth x $targetHeight)")
     }
 
     private fun renegotiateHostSession(controllerId: String, pc: PeerConnection) {
@@ -217,7 +231,7 @@ class WebRtcSessionManager(
         val sessionRef = roomsRef.child(targetHostId).child("sessions").child(myDeviceId)
         sessionRef.removeValue()
         sessionRef.child("status").setValue("connecting")
-        onStatus("Connecting to $targetHostId...")
+        onStatus("Connecting ($targetHostId)...")
 
         val pc = f.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
             override fun onIceCandidate(candidate: IceCandidate?) {
@@ -258,7 +272,7 @@ class WebRtcSessionManager(
                         flushPendingCommands()
                     }
                     PeerConnection.IceConnectionState.FAILED -> {
-                        onStatus("Connection Failed — Retry")
+                        onStatus("Retry Connect")
                     }
                     PeerConnection.IceConnectionState.CLOSED -> {
                         onStatus("Disconnected")
@@ -311,7 +325,7 @@ class WebRtcSessionManager(
                 } catch (_: Exception) {}
             }
             onRemoteVideoReady(true)
-            onStatus("Live View: $hostId")
+            onStatus("Live ($hostId)")
         }
     }
 
@@ -368,7 +382,7 @@ class WebRtcSessionManager(
                         sessionRef.child("answer").setValue(
                             mapOf("type" to desc.type.canonicalForm(), "sdp" to desc.description)
                         )
-                        onStatus("Connected with $controllerId")
+                        onStatus("Controlled by $controllerId")
                     }
                 }, MediaConstraints())
             }
@@ -528,7 +542,7 @@ class WebRtcSessionManager(
             val obj = JSONObject(rawJson)
             val service = RemoteInputAccessibilityService.getInstance()
             if (service == null) {
-                onStatus("Enable Accessibility on Host")
+                onStatus("Enable Accessibility")
                 return
             }
             when (obj.optString("type")) {
@@ -552,10 +566,7 @@ class WebRtcSessionManager(
                     service.handleSwipe(sx, sy, ex, ey, dur)
                 }
                 "action" -> {
-                    when (obj.optString("name")) {
-                        "back" -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-                        "home" -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-                    }
+                    service.triggerAction(obj.optString("name"))
                 }
             }
         } catch (_: Exception) {}

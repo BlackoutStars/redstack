@@ -9,8 +9,10 @@ import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.MotionEvent
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,16 +22,25 @@ import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var homePanel: ScrollView
+    private lateinit var stagePanel: View
     private lateinit var tvDeviceId: TextView
     private lateinit var tvStatus: TextView
+    private lateinit var tvStageStatus: TextView
     private lateinit var etRemoteId: EditText
     private lateinit var btnCopyId: Button
     private lateinit var btnShareOnly: Button
     private lateinit var btnRequestSession: Button
-    private lateinit var btnDisconnect: Button
     private lateinit var btnOpenAccessibility: Button
+    private lateinit var btnOpenFullStage: Button
+    private lateinit var btnToggleFill: Button
+    private lateinit var btnExitStage: Button
     private lateinit var btnBack: Button
     private lateinit var btnHome: Button
+    private lateinit var btnRecents: Button
+    private lateinit var btnScrollUp: Button
+    private lateinit var btnScrollDown: Button
+    private lateinit var btnDisconnect: Button
     private lateinit var remoteVideoView: SurfaceViewRenderer
 
     private var myDeviceId: String = ""
@@ -54,7 +65,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             } else {
-                tvStatus.text = "Permission Denied"
+                updateStatus("Permission Denied")
             }
             startHostCaptureForSelf = false
         }
@@ -64,16 +75,25 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        homePanel = findViewById(R.id.homePanel)
+        stagePanel = findViewById(R.id.stagePanel)
         tvDeviceId = findViewById(R.id.tvDeviceId)
         tvStatus = findViewById(R.id.tvStatus)
+        tvStageStatus = findViewById(R.id.tvStageStatus)
         etRemoteId = findViewById(R.id.etRemoteId)
         btnCopyId = findViewById(R.id.btnCopyId)
         btnShareOnly = findViewById(R.id.btnShareOnly)
         btnRequestSession = findViewById(R.id.btnRequestSession)
-        btnDisconnect = findViewById(R.id.btnDisconnect)
         btnOpenAccessibility = findViewById(R.id.btnOpenAccessibility)
+        btnOpenFullStage = findViewById(R.id.btnOpenFullStage)
+        btnToggleFill = findViewById(R.id.btnToggleFill)
+        btnExitStage = findViewById(R.id.btnExitStage)
         btnBack = findViewById(R.id.btnBack)
         btnHome = findViewById(R.id.btnHome)
+        btnRecents = findViewById(R.id.btnRecents)
+        btnScrollUp = findViewById(R.id.btnScrollUp)
+        btnScrollDown = findViewById(R.id.btnScrollDown)
+        btnDisconnect = findViewById(R.id.btnDisconnect)
         remoteVideoView = findViewById(R.id.remoteVideoView)
 
         myDeviceId = DeviceRegistry.getOrCreateDeviceId(this)
@@ -89,7 +109,7 @@ class MainActivity : AppCompatActivity() {
 
         DeviceRegistry.goOnline(myDeviceId) { ok ->
             runOnUiThread {
-                tvStatus.text = if (ok) "Online" else "Offline"
+                updateStatus(if (ok) "Online" else "Offline")
             }
         }
 
@@ -112,11 +132,25 @@ class MainActivity : AppCompatActivity() {
             startHostCaptureForSelf = false
             pendingTargetHostId = targetId
             DeviceRegistry.sendConnectionRequest(targetId, myDeviceId)
+            showStage(true)
             ensureSessionManager().connectToHost(targetId)
+        }
+
+        btnOpenFullStage.setOnClickListener { showStage(true) }
+        btnExitStage.setOnClickListener { showStage(false) }
+
+        btnToggleFill.setOnClickListener {
+            val isFill = sessionManager?.toggleFillMode() ?: false
+            Toast.makeText(
+                this,
+                if (isFill) "Mode: Full Fill" else "Mode: Aspect Fit",
+                Toast.LENGTH_SHORT
+            ).show()
         }
 
         btnDisconnect.setOnClickListener {
             sessionManager?.disconnectSession()
+            showStage(false)
         }
 
         btnOpenAccessibility.setOnClickListener {
@@ -125,6 +159,9 @@ class MainActivity : AppCompatActivity() {
 
         btnBack.setOnClickListener { sessionManager?.sendAction("back") }
         btnHome.setOnClickListener { sessionManager?.sendAction("home") }
+        btnRecents.setOnClickListener { sessionManager?.sendAction("recents") }
+        btnScrollUp.setOnClickListener { sessionManager?.sendSwipe(0.5f, 0.28f, 0.5f, 0.78f, 220L) }
+        btnScrollDown.setOnClickListener { sessionManager?.sendSwipe(0.5f, 0.78f, 0.5f, 0.28f, 220L) }
 
         remoteVideoView.setOnTouchListener { v, event ->
             val w = v.width.toFloat()
@@ -163,13 +200,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showStage(fullScreen: Boolean) {
+        homePanel.visibility = if (fullScreen) View.GONE else View.VISIBLE
+        stagePanel.visibility = if (fullScreen) View.VISIBLE else View.GONE
+    }
+
+    private fun updateStatus(status: String) {
+        tvStatus.text = status
+        tvStageStatus.text = status
+    }
+
     private fun ensureSessionManager(): WebRtcSessionManager {
         sessionManager?.let { return it }
         return WebRtcSessionManager(
             context = applicationContext,
             myDeviceId = myDeviceId,
-            onStatus = { status -> runOnUiThread { tvStatus.text = status } },
-            onRemoteVideoReady = { /* Remote video stream attached */ }
+            onStatus = { status -> runOnUiThread { updateStatus(status) } },
+            onRemoteVideoReady = { ready ->
+                runOnUiThread {
+                    if (ready) showStage(true)
+                }
+            }
         ).also {
             it.init(remoteVideoView)
             sessionManager = it
