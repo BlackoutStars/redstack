@@ -76,7 +76,7 @@ class MainActivity : AppCompatActivity() {
         btnHome = findViewById(R.id.btnHome)
         remoteVideoView = findViewById(R.id.remoteVideoView)
 
-        myDeviceId = DeviceRegistry.generateNineDigitId()
+        myDeviceId = DeviceRegistry.getOrCreateDeviceId(this)
         tvDeviceId.text = myDeviceId
 
         btnCopyId.setOnClickListener {

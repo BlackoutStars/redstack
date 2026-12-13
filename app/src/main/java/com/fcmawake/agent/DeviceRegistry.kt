@@ -1,5 +1,6 @@
 package com.fcmawake.agent
 
+import android.content.Context
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
 import java.security.SecureRandom
@@ -7,14 +8,23 @@ import java.security.SecureRandom
 object DeviceRegistry {
     const val DB_URL =
         "https://fcm-awake-default-rtdb.asia-southeast1.firebasedatabase.app/"
+    private const val PREFS_NAME = "redstack_prefs"
+    private const val KEY_DEVICE_ID = "device_id"
 
     val database: FirebaseDatabase by lazy {
         FirebaseDatabase.getInstance(DB_URL)
     }
 
-    fun generateNineDigitId(): String {
+    fun getOrCreateDeviceId(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_DEVICE_ID, null)
+        if (!saved.isNullOrBlank() && saved.length == 9) {
+            return saved
+        }
         val value = 100_000_000 + SecureRandom().nextInt(900_000_000)
-        return value.toString()
+        val generated = value.toString()
+        prefs.edit().putString(KEY_DEVICE_ID, generated).apply()
+        return generated
     }
 
     fun goOnline(deviceId: String, onDone: (Boolean) -> Unit = {}) {
