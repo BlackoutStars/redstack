@@ -46,6 +46,7 @@ class WebRtcSessionManager(
     private var localVideoTrack: VideoTrack? = null
     private var screenCapturer: ScreenCapturerAndroid? = null
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
+    private var lastProjectionIntent: Intent? = null
     private var remoteRenderer: SurfaceViewRenderer? = null
     private var rendererInitialized: Boolean = false
     private var attachedRemoteTrack: VideoTrack? = null
@@ -68,7 +69,8 @@ class WebRtcSessionManager(
         PeerConnection.RTCConfiguration(
             listOf(
                 PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-                PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
+                PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
+                PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer()
             )
         ).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -132,6 +134,7 @@ class WebRtcSessionManager(
     fun startScreenShare(projectionData: Intent) {
         val f = factory ?: return
         val egl = eglBase ?: return
+        lastProjectionIntent = Intent(projectionData)
         stopScreenShare(notifyStatus = false)
 
         try {
@@ -153,14 +156,15 @@ class WebRtcSessionManager(
             capturer.initialize(helper, context, source.capturerObserver)
 
             val metrics: DisplayMetrics = context.resources.displayMetrics
-            val targetWidth = 720
+            val targetWidth = 540
             val targetHeight = if (metrics.widthPixels > 0) {
                 ((metrics.heightPixels.toFloat() / metrics.widthPixels.toFloat()) * targetWidth)
-                    .toInt().coerceIn(640, 1600)
+                    .toInt().coerceIn(540, 1280)
             } else {
-                1280
+                960
             }
-            capturer.startCapture(targetWidth, targetHeight, 20)
+            // Low-FPS (12 fps) keeps stream stable on weak networks without black frames
+            capturer.startCapture(targetWidth, targetHeight, 12)
 
             val track = f.createVideoTrack("redstack_screen_track", source)
             track.setEnabled(true)
@@ -173,14 +177,48 @@ class WebRtcSessionManager(
                 } catch (_: Exception) {}
             }
 
-            onStatus("Sharing ($targetWidth x $targetHeight)")
+            onStatus("Sharing ($targetWidth x $targetHeight @12fps)")
         } catch (e: Exception) {
             onStatus("Capture Notice: ${e.message ?: "check service"}")
         }
     }
 
+    private fun ensureHostTrackAttached(controllerId: String, pc: PeerConnection) {
+        val existingTrack = localVideoTrack
+        if (existingTrack != null) {
+            try {
+                pc.addTrack(existingTrack, listOf("redstack_stream"))
+            } catch (_: Exception) {}
+            return
+        }
+        val savedIntent = lastProjectionIntent
+        val f = factory
+        val egl = eglBase
+        if (savedIntent != null && f != null && egl != null) {
+            try {
+                val capturer = ScreenCapturerAndroid(
+                    savedIntent,
+                    object : MediaProjection.Callback() {}
+                )
+                val helper = SurfaceTextureHelper.create("RedStackRebindThread", egl.eglBaseContext)
+                val source = f.createVideoSource(true)
+                capturer.initialize(helper, context, source.capturerObserver)
+                capturer.startCapture(540, 960, 12)
+                val track = f.createVideoTrack("redstack_screen_track", source)
+                track.setEnabled(true)
+                screenCapturer = capturer
+                surfaceTextureHelper = helper
+                videoSource = source
+                localVideoTrack = track
+                pc.addTrack(track, listOf("redstack_stream"))
+                onStatus("Stream Ready -> $controllerId")
+            } catch (_: Exception) {}
+        }
+    }
+
     private fun renegotiateHostSession(controllerId: String, pc: PeerConnection) {
         val sessionRef = roomsRef?.child(myDeviceId)?.child("sessions")?.child(controllerId) ?: return
+        lastProcessedSdpHash.remove("hostAns_$controllerId")
         try {
             pc.createOffer(object : SdpAdapter() {
                 override fun onCreateSuccess(desc: SessionDescription?) {
@@ -323,6 +361,11 @@ class WebRtcSessionManager(
                 attachDataChannelObserver(dc)
             }
 
+            val constraints = MediaConstraints().apply {
+                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "false"))
+            }
+
             pc.createOffer(object : SdpAdapter() {
                 override fun onCreateSuccess(desc: SessionDescription?) {
                     desc ?: return
@@ -336,19 +379,23 @@ class WebRtcSessionManager(
                         listenForCandidates(sessionRef.child("hostCandidates"), pc)
                     } catch (_: Exception) {}
                 }
-            }, MediaConstraints())
+            }, constraints)
         } catch (_: Exception) {}
     }
 
     private fun attachRemoteTrack(track: VideoTrack, hostId: String) {
-        if (attachedRemoteTrack === track) return
-        attachedRemoteTrack = track
         track.setEnabled(true)
         mainHandler.post {
             ensureRendererInitialized()
             remoteRenderer?.let { renderer ->
                 try {
+                    attachedRemoteTrack?.let { prev ->
+                        if (prev !== track) {
+                            try { prev.removeSink(renderer) } catch (_: Exception) {}
+                        }
+                    }
                     track.addSink(renderer)
+                    attachedRemoteTrack = track
                 } catch (_: Exception) {}
             }
             onRemoteVideoReady(true)
@@ -467,9 +514,7 @@ class WebRtcSessionManager(
 
         hostPeerConnections[controllerId] = pc
 
-        localVideoTrack?.let { track ->
-            try { pc.addTrack(track, listOf("redstack_stream")) } catch (_: Exception) {}
-        }
+        ensureHostTrackAttached(controllerId, pc)
 
         listenForCandidates(sessionRef.child("controllerCandidates"), pc)
         return pc
