@@ -37,9 +37,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnExitStage: Button
     private lateinit var btnBack: Button
     private lateinit var btnHome: Button
-    private lateinit var btnRecents: Button
-    private lateinit var btnScrollUp: Button
-    private lateinit var btnScrollDown: Button
     private lateinit var btnDisconnect: Button
     private lateinit var remoteVideoView: SurfaceViewRenderer
 
@@ -54,8 +51,10 @@ class MainActivity : AppCompatActivity() {
     private val projectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK && result.data != null) {
-                val serviceIntent = Intent(this, ScreenCaptureService::class.java)
-                startForegroundService(serviceIntent)
+                try {
+                    val serviceIntent = Intent(this, ScreenCaptureService::class.java)
+                    startForegroundService(serviceIntent)
+                } catch (_: Exception) {}
 
                 val mgr = ensureSessionManager()
                 mgr.startScreenShare(result.data!!)
@@ -90,9 +89,6 @@ class MainActivity : AppCompatActivity() {
         btnExitStage = findViewById(R.id.btnExitStage)
         btnBack = findViewById(R.id.btnBack)
         btnHome = findViewById(R.id.btnHome)
-        btnRecents = findViewById(R.id.btnRecents)
-        btnScrollUp = findViewById(R.id.btnScrollUp)
-        btnScrollDown = findViewById(R.id.btnScrollDown)
         btnDisconnect = findViewById(R.id.btnDisconnect)
         remoteVideoView = findViewById(R.id.remoteVideoView)
 
@@ -154,14 +150,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnOpenAccessibility.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            try {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } catch (_: Exception) {}
         }
 
         btnBack.setOnClickListener { sessionManager?.sendAction("back") }
         btnHome.setOnClickListener { sessionManager?.sendAction("home") }
-        btnRecents.setOnClickListener { sessionManager?.sendAction("recents") }
-        btnScrollUp.setOnClickListener { sessionManager?.sendSwipe(0.5f, 0.28f, 0.5f, 0.78f, 220L) }
-        btnScrollDown.setOnClickListener { sessionManager?.sendSwipe(0.5f, 0.78f, 0.5f, 0.28f, 220L) }
 
         remoteVideoView.setOnTouchListener { v, event ->
             val w = v.width.toFloat()
@@ -203,6 +198,9 @@ class MainActivity : AppCompatActivity() {
     private fun showStage(fullScreen: Boolean) {
         homePanel.visibility = if (fullScreen) View.GONE else View.VISIBLE
         stagePanel.visibility = if (fullScreen) View.VISIBLE else View.GONE
+        if (fullScreen) {
+            sessionManager?.ensureRendererInitialized()
+        }
     }
 
     private fun updateStatus(status: String) {
@@ -228,8 +226,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestScreenCapture() {
-        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projectionLauncher.launch(mpm.createScreenCaptureIntent())
+        try {
+            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            projectionLauncher.launch(mpm.createScreenCaptureIntent())
+        } catch (_: Exception) {
+            updateStatus("Capture Unavailable")
+        }
     }
 
     override fun onDestroy() {

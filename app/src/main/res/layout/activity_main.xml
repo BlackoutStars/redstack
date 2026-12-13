@@ -157,14 +157,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="10dp"
-                    android:text="Open Live Screen Stage"
+                    android:text="Screen View"
                     android:textColor="@color/rs_text_primary" />
             </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
 
-    <!-- Full-Screen Remote View & Control Overlay -->
+    <!-- Full-Screen Remote View -->
     <LinearLayout
         android:id="@+id/stagePanel"
         android:layout_width="match_parent"
@@ -173,7 +173,7 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <!-- Top Stage Bar -->
+        <!-- Top Bar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -208,12 +208,12 @@
                 android:layout_height="36dp"
                 android:layout_marginStart="6dp"
                 android:backgroundTint="@color/rs_surface_elevated"
-                android:text="Home UI"
+                android:text="Home"
                 android:textColor="@color/rs_text_primary"
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Full-Screen Video Renderer -->
+        <!-- Remote Video Canvas -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -226,82 +226,45 @@
                 android:layout_height="match_parent" />
         </FrameLayout>
 
-        <!-- Bottom Control Options Bar -->
+        <!-- Clean Bottom Controls -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/rs_surface"
-            android:orientation="vertical"
+            android:orientation="horizontal"
             android:padding="10dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBack"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/rs_surface_elevated"
+                android:text="Back"
+                android:textColor="@color/rs_text_primary"
+                android:textSize="12sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnBack"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Back"
-                    android:textColor="@color/rs_text_primary"
-                    android:textSize="11sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnHome"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Home"
-                    android:textColor="@color/rs_text_primary"
-                    android:textSize="11sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRecents"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Tabs"
-                    android:textColor="@color/rs_text_primary"
-                    android:textSize="11sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnScrollUp"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Up"
-                    android:textColor="@color/rs_text_primary"
-                    android:textSize="11sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnScrollDown"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/rs_surface_elevated"
-                    android:text="Down"
-                    android:textColor="@color/rs_text_primary"
-                    android:textSize="11sp" />
-            </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnHome"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/rs_surface_elevated"
+                android:text="Home"
+                android:textColor="@color/rs_text_primary"
+                android:textSize="12sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDisconnect"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="42dp"
-                android:layout_marginTop="8dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:backgroundTint="@color/rs_crimson"
-                android:text="Disconnect Session"
+                android:text="End"
                 android:textColor="@color/rs_text_primary"
+                android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
