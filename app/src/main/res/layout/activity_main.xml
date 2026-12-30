@@ -273,7 +273,29 @@
                 android:textColor="@color/rs_text_primary"
                 android:textSize="12sp" />
 
+                        <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMistouchGuard"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/rs_surface_elevated"
+                android:text="Guard"
+                android:textColor="@color/rs_text_primary"
+                android:textSize="11sp" />
+
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPowerMenu"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/rs_surface_elevated"
+                android:text="Lock"
+                android:textColor="@color/rs_text_primary"
+                android:textSize="11sp" />
+
+<com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDisconnect"
                 android:layout_width="0dp"
                 android:layout_height="42dp"
