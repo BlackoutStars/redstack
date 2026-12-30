@@ -11,11 +11,13 @@ workflows:
             gradle wrapper --gradle-version 8.2 --distribution-type bin
           fi
           chmod +x gradlew
-          ./gradlew clean assembleDebug --no-daemon --stacktrace --console=plain > build.log 2>&1
+          ./gradlew assembleDebug --no-daemon --console=plain > build.log 2>&1
           EXIT_CODE=$?
           if [ $EXIT_CODE -ne 0 ]; then
+            echo "=== KOTLIN / COMPILER ERRORS ==="
+            grep -E "(^e: |error:|Unresolved reference|None of the following functions|Execution failed for task)" build.log -A 2 | head -n 60
             echo "=== EXACT ROOT CAUSE ==="
-            grep -E "(Caused by:|Failed to process:|Execution failed for task)" build.log -A 8 || tail -n 60 build.log
+            grep -E "(FAILURE:|What went wrong:|Execution failed for task|Caused by:)" build.log -A 6 | tail -n 45
             exit $EXIT_CODE
           fi
     artifacts:
