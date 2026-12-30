@@ -643,7 +643,7 @@ class WebRtcSessionManager(
                     val x = obj.optDouble("x", 0.5).toFloat()
                     val y = obj.optDouble("y", 0.5).toFloat()
                     val dur = obj.optLong("duration", 650L)
-                    service.handleSwipe(x, y, x, y, dur)
+                    service.handleLongPress(x, y, dur)
                 }
                 "swipe" -> {
                     val sx = obj.optDouble("sx", 0.5).toFloat()
@@ -689,6 +689,10 @@ class WebRtcSessionManager(
             put("duration", durationMs)
         }.toString()
         sendToActiveControllerChannel(payload)
+    }
+
+    fun sendMistouchGuard(enabled: Boolean) {
+        sendAction(if (enabled) "mistouch_on" else "mistouch_off")
     }
 
     fun sendAction(actionName: String) {

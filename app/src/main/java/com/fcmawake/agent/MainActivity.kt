@@ -45,6 +45,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnExitStage: Button
     private lateinit var btnBack: Button
     private lateinit var btnHome: Button
+    private lateinit var btnMistouchGuard: Button
+    private lateinit var btnPowerMenu: Button
     private lateinit var btnDisconnect: Button
     private lateinit var remoteVideoView: SurfaceViewRenderer
     private lateinit var touchPulseView: View
@@ -100,6 +102,8 @@ class MainActivity : AppCompatActivity() {
         btnExitStage = findViewById(R.id.btnExitStage)
         btnBack = findViewById(R.id.btnBack)
         btnHome = findViewById(R.id.btnHome)
+        btnMistouchGuard = findViewById(R.id.btnMistouchGuard)
+        btnPowerMenu = findViewById(R.id.btnPowerMenu)
         btnDisconnect = findViewById(R.id.btnDisconnect)
         remoteVideoView = findViewById(R.id.remoteVideoView)
         touchPulseView = findViewById(R.id.touchPulseView)
