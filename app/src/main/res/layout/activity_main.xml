@@ -1,84 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/rs_bg_dark">
+<FrameLayout android:background="@color/rs_bg_dark" android:layout_height="match_parent" android:layout_width="match_parent" xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Main Dashboard -->
-    <ScrollView
-        android:id="@+id/homePanel"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
+    <ScrollView android:fillViewport="true" android:id="@+id/homePanel" android:layout_height="match_parent" android:layout_width="match_parent">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="18dp">
+        <LinearLayout android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="vertical" android:padding="18dp">
 
-            <!-- Header -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+            <LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="horizontal">
 
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="RedStack"
-                    android:textColor="@color/rs_text_primary"
-                    android:textSize="26sp"
-                    android:textStyle="bold" />
+                <TextView android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="RedStack" android:textColor="@color/rs_text_primary" android:textSize="26sp" android:textStyle="bold"/>
 
-                <TextView
-                    android:id="@+id/tvStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_id_pill"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="6dp"
-                    android:text="Online"
-                    android:textColor="@color/rs_text_primary"
-                    android:textSize="12sp" />
+                <TextView android:background="@drawable/bg_id_pill" android:id="@+id/tvStatus" android:layout_height="wrap_content" android:layout_width="wrap_content" android:maxLines="1" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:text="Online" android:textColor="@color/rs_text_primary" android:textSize="12sp"/>
             </LinearLayout>
 
-            <!-- Your Permanent ID Card -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="18dp">
+            <LinearLayout android:background="@drawable/bg_card" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_width="match_parent" android:orientation="vertical" android:padding="18dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="YOUR ID"
-                    android:textColor="@color/rs_text_secondary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                <TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="YOUR ID" android:textColor="@color/rs_text_secondary" android:textSize="12sp" android:textStyle="bold"/>
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                <LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_width="match_parent" android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/tvDeviceId"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="---------"
-                        android:textColor="@color/rs_crimson"
-                        android:textIsSelectable="true"
-                        android:textSize="32sp"
-                        android:textStyle="bold" />
+                    <TextView android:id="@+id/tvDeviceId" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="---------" android:textColor="@color/rs_crimson" android:textIsSelectable="true" android:textSize="32sp" android:textStyle="bold"/>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnCopyId"
@@ -90,14 +30,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Direct Remote Connect Card -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="18dp">
+            <LinearLayout android:background="@drawable/bg_card" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_width="match_parent" android:orientation="vertical" android:padding="18dp">
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
@@ -115,21 +48,54 @@
                         android:textSize="18sp" />
                 </com.google.android.material.textfield.TextInputLayout>
 
+                <TextView android:layout_height="wrap_content" android:layout_marginTop="12dp" android:layout_width="wrap_content" android:text="HOST STREAM FPS" android:textColor="@color/rs_text_secondary" android:textSize="11sp" android:textStyle="bold"/>
+
+                <LinearLayout android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_width="match_parent" android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFps6"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/rs_surface_elevated"
+                        android:text="6 FPS"
+                        android:textColor="@color/rs_text_primary"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFps12"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/rs_crimson"
+                        android:text="12 FPS"
+                        android:textColor="@color/rs_text_primary"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFps24"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/rs_surface_elevated"
+                        android:text="24 FPS"
+                        android:textColor="@color/rs_text_primary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRequestSession"
                     android:layout_width="match_parent"
                     android:layout_height="50dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="14dp"
                     android:backgroundTint="@color/rs_crimson"
                     android:text="Connect"
                     android:textColor="@color/rs_text_primary"
                     android:textStyle="bold" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="horizontal">
+                <LinearLayout android:layout_height="wrap_content" android:layout_marginTop="10dp" android:layout_width="match_parent" android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnShareOnly"
@@ -160,44 +126,23 @@
                     android:text="Screen View"
                     android:textColor="@color/rs_text_primary" />
             </LinearLayout>
-
         </LinearLayout>
     </ScrollView>
 
-    <!-- Full-Screen Remote View -->
-    <LinearLayout
-        android:id="@+id/stagePanel"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/rs_bg_dark"
-        android:orientation="vertical"
-        android:visibility="gone">
+    <!-- WebView-style Fullscreen Remote Canvas -->
+    <LinearLayout android:background="@color/rs_bg_dark" android:id="@+id/stagePanel" android:layout_height="match_parent" android:layout_width="match_parent" android:orientation="vertical" android:visibility="gone">
 
-        <!-- Top Bar -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/rs_surface"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="8dp">
+        <LinearLayout android:background="@color/rs_surface" android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="horizontal" android:paddingHorizontal="10dp" android:paddingVertical="6dp">
 
-            <TextView
-                android:id="@+id/tvStageStatus"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Live Screen"
-                android:textColor="@color/rs_text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+            <TextView android:ellipsize="end" android:id="@+id/tvStageStatus" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:maxLines="1" android:text="Live Screen" android:textColor="@color/rs_text_primary" android:textSize="12sp" android:textStyle="bold"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnReconnectStage"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="34dp"
                 android:backgroundTint="@color/rs_surface_elevated"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
                 android:text="Sync"
                 android:textColor="@color/rs_text_primary"
                 android:textSize="11sp" />
@@ -205,109 +150,125 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnToggleFill"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="34dp"
                 android:layout_marginStart="6dp"
                 android:backgroundTint="@color/rs_surface_elevated"
-                android:text="Fit/Fill"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="Fit"
                 android:textColor="@color/rs_text_primary"
                 android:textSize="11sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnExitStage"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="34dp"
                 android:layout_marginStart="6dp"
                 android:backgroundTint="@color/rs_surface_elevated"
-                android:text="Home"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="Home UI"
                 android:textColor="@color/rs_text_primary"
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Remote Video Canvas + Touch Pulse -->
-        <FrameLayout
-            android:id="@+id/stageCanvasContainer"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:background="@color/rs_bg_dark">
+        <FrameLayout android:background="@color/rs_bg_dark" android:id="@+id/stageCanvasContainer" android:layout_height="0dp" android:layout_weight="1" android:layout_width="match_parent">
 
             <org.webrtc.SurfaceViewRenderer
                 android:id="@+id/remoteVideoView"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
-            <View
-                android:id="@+id/touchPulseView"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:background="@drawable/bg_id_pill"
-                android:visibility="gone" />
+            <TextView android:background="@drawable/bg_id_pill" android:id="@+id/tvGuardBadge" android:layout_gravity="top|end" android:layout_height="wrap_content" android:layout_margin="10dp" android:layout_width="wrap_content" android:paddingHorizontal="10dp" android:paddingVertical="4dp" android:text="GUARD: OFF" android:textColor="@color/rs_text_secondary" android:textSize="11sp" android:textStyle="bold"/>
+
+            <View android:background="@drawable/bg_id_pill" android:id="@+id/touchPulseView" android:layout_height="28dp" android:layout_width="28dp" android:visibility="gone"/>
         </FrameLayout>
 
-        <!-- Clean Bottom Controls -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/rs_surface"
-            android:orientation="horizontal"
-            android:padding="10dp">
+        <HorizontalScrollView android:background="@color/rs_surface" android:layout_height="wrap_content" android:layout_width="match_parent" android:scrollbars="none">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnBack"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/rs_surface_elevated"
-                android:text="Back"
-                android:textColor="@color/rs_text_primary"
-                android:textSize="12sp" />
+            <LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_width="wrap_content" android:orientation="horizontal" android:paddingHorizontal="8dp" android:paddingVertical="8dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnHome"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/rs_surface_elevated"
-                android:text="Home"
-                android:textColor="@color/rs_text_primary"
-                android:textSize="12sp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnMistouchGuard"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:backgroundTint="@color/rs_surface_elevated"
+                    android:text="Guard: OFF"
+                    android:textColor="@color/rs_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-                        <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnMistouchGuard"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/rs_surface_elevated"
-                android:text="Guard"
-                android:textColor="@color/rs_text_primary"
-                android:textSize="11sp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPowerMenu"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="@color/rs_surface_elevated"
+                    android:text="Lock/Power"
+                    android:textColor="@color/rs_text_primary"
+                    android:textSize="12sp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnPowerMenu"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/rs_surface_elevated"
-                android:text="Lock"
-                android:textColor="@color/rs_text_primary"
-                android:textSize="11sp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnVolUp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="@color/rs_surface_elevated"
+                    android:text="Vol +"
+                    android:textColor="@color/rs_text_primary"
+                    android:textSize="12sp" />
 
-<com.google.android.material.button.MaterialButton
-                android:id="@+id/btnDisconnect"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/rs_crimson"
-                android:text="End"
-                android:textColor="@color/rs_text_primary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnVolDown"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="@color/rs_surface_elevated"
+                    android:text="Vol -"
+                    android:textColor="@color/rs_text_primary"
+                    android:textSize="12sp" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBack"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="@color/rs_surface_elevated"
+                    android:text="Back"
+                    android:textColor="@color/rs_text_primary"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnHome"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="@color/rs_surface_elevated"
+                    android:text="Home"
+                    android:textColor="@color/rs_text_primary"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRecents"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="@color/rs_surface_elevated"
+                    android:text="Tabs"
+                    android:textColor="@color/rs_text_primary"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDisconnect"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="@color/rs_crimson"
+                    android:text="End"
+                    android:textColor="@color/rs_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </HorizontalScrollView>
     </LinearLayout>
-
 </FrameLayout>

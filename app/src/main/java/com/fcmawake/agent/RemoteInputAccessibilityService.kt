@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -36,14 +37,11 @@ class RemoteInputAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
-
     override fun onInterrupt() {}
 
     override fun onDestroy() {
         setMistouchGuard(false)
-        if (instance === this) {
-            instance = null
-        }
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
@@ -51,20 +49,17 @@ class RemoteInputAccessibilityService : AccessibilityService() {
 
     fun setMistouchGuard(enabled: Boolean) {
         mainHandler.post {
-            if (enabled == mistouchLocked) return@post
-            if (enabled) {
-                attachMistouchOverlay()
-            } else {
-                removeMistouchOverlay()
-            }
+            if (enabled) attachMistouchOverlay() else removeMistouchOverlay()
         }
     }
 
     private fun attachMistouchOverlay() {
+        if (mistouchGuardView != null) {
+            mistouchLocked = true
+            return
+        }
         val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as? WindowManager) ?: return
         windowManager = wm
-        if (mistouchGuardView != null) return
-
         try {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -72,7 +67,6 @@ class RemoteInputAccessibilityService : AccessibilityService() {
                 @Suppress("DEPRECATION")
                 WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
             }
-
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -84,17 +78,10 @@ class RemoteInputAccessibilityService : AccessibilityService() {
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
             }
-
             val guard = View(this).apply {
-                setBackgroundColor(Color.TRANSPARENT)
-                alpha = 0f
-                setOnTouchListener { _, event ->
-                    event.actionMasked == MotionEvent.ACTION_DOWN ||
-                        event.actionMasked == MotionEvent.ACTION_MOVE ||
-                        event.actionMasked == MotionEvent.ACTION_UP
-                }
+                setBackgroundColor(Color.argb(1, 0, 0, 0))
+                setOnTouchListener { _, _ -> true }
             }
-
             wm.addView(guard, params)
             mistouchGuardView = guard
             mistouchLocked = true
@@ -105,9 +92,7 @@ class RemoteInputAccessibilityService : AccessibilityService() {
 
     private fun removeMistouchOverlay() {
         try {
-            mistouchGuardView?.let { view ->
-                windowManager?.removeView(view)
-            }
+            mistouchGuardView?.let { windowManager?.removeView(it) }
         } catch (_: Exception) {}
         mistouchGuardView = null
         mistouchLocked = false
@@ -117,44 +102,33 @@ class RemoteInputAccessibilityService : AccessibilityService() {
         val metrics = resources.displayMetrics
         val x = (xRatio.coerceIn(0f, 1f) * metrics.widthPixels).coerceIn(1f, (metrics.widthPixels - 1).toFloat())
         val y = (yRatio.coerceIn(0f, 1f) * metrics.heightPixels).coerceIn(1f, (metrics.heightPixels - 1).toFloat())
-
         val path = Path().apply { moveTo(x, y) }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, 65L)
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        dispatchGesture(gesture, null, null)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, 65L)).build(), null, null)
     }
 
     fun handleLongPress(xRatio: Float, yRatio: Float, durationMs: Long = 650L) {
         val metrics = resources.displayMetrics
         val x = (xRatio.coerceIn(0f, 1f) * metrics.widthPixels).coerceIn(1f, (metrics.widthPixels - 1).toFloat())
         val y = (yRatio.coerceIn(0f, 1f) * metrics.heightPixels).coerceIn(1f, (metrics.heightPixels - 1).toFloat())
-
         val path = Path().apply { moveTo(x, y) }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(450L, 2500L))
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        dispatchGesture(gesture, null, null)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(450L, 2500L))).build(), null, null)
     }
 
-    fun handleSwipe(
-        sxRatio: Float,
-        syRatio: Float,
-        exRatio: Float,
-        eyRatio: Float,
-        durationMs: Long = 220L
-    ) {
+    fun handleSwipe(sxRatio: Float, syRatio: Float, exRatio: Float, eyRatio: Float, durationMs: Long = 220L) {
         val metrics = resources.displayMetrics
         val sx = (sxRatio.coerceIn(0f, 1f) * metrics.widthPixels).coerceIn(1f, (metrics.widthPixels - 1).toFloat())
         val sy = (syRatio.coerceIn(0f, 1f) * metrics.heightPixels).coerceIn(1f, (metrics.heightPixels - 1).toFloat())
         val ex = (exRatio.coerceIn(0f, 1f) * metrics.widthPixels).coerceIn(1f, (metrics.widthPixels - 1).toFloat())
         val ey = (eyRatio.coerceIn(0f, 1f) * metrics.heightPixels).coerceIn(1f, (metrics.heightPixels - 1).toFloat())
+        val path = Path().apply { moveTo(sx, sy); lineTo(ex, ey) }
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(80L, 1200L))).build(), null, null)
+    }
 
-        val path = Path().apply {
-            moveTo(sx, sy)
-            lineTo(ex, ey)
-        }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(80L, 1200L))
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        dispatchGesture(gesture, null, null)
+    private fun adjustVolume(direction: Int) {
+        try {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        } catch (_: Exception) {}
     }
 
     fun triggerAction(name: String) {
@@ -170,6 +144,8 @@ class RemoteInputAccessibilityService : AccessibilityService() {
                     performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
                 }
             }
+            "vol_up" -> adjustVolume(AudioManager.ADJUST_RAISE)
+            "vol_down" -> adjustVolume(AudioManager.ADJUST_LOWER)
             "mistouch_on" -> setMistouchGuard(true)
             "mistouch_off" -> setMistouchGuard(false)
         }

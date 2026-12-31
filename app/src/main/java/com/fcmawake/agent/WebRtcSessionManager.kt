@@ -51,6 +51,7 @@ class WebRtcSessionManager(
     private var rendererInitialized: Boolean = false
     private var attachedRemoteTrack: VideoTrack? = null
     private var fillScreenMode: Boolean = false
+    private var targetFps: Int = 12
 
     private var activeHostIdForController: String? = null
     private var controllerPeerConnection: PeerConnection? = null
@@ -118,6 +119,13 @@ class WebRtcSessionManager(
         }
     }
 
+    fun setTargetFps(fps: Int) {
+        targetFps = fps.coerceIn(6, 30)
+        try { screenCapturer?.changeCaptureFormat(540, 960, targetFps) } catch (_: Exception) {}
+    }
+
+    fun getTargetFps(): Int = targetFps
+
     fun toggleFillMode(): Boolean {
         fillScreenMode = !fillScreenMode
         mainHandler.post {
@@ -164,7 +172,7 @@ class WebRtcSessionManager(
                 960
             }
             // Low-FPS (12 fps) keeps stream stable on weak networks without black frames
-            capturer.startCapture(targetWidth, targetHeight, 12)
+            capturer.startCapture(targetWidth, targetHeight, targetFps)
 
             val track = f.createVideoTrack("redstack_screen_track", source)
             track.setEnabled(true)
@@ -177,7 +185,7 @@ class WebRtcSessionManager(
                 } catch (_: Exception) {}
             }
 
-            onStatus("Sharing ($targetWidth x $targetHeight @12fps)")
+            onStatus("Sharing ($targetWidth x $targetHeight @${targetFps}fps)")
         } catch (e: Exception) {
             onStatus("Capture Notice: ${e.message ?: "check service"}")
         }
@@ -203,7 +211,7 @@ class WebRtcSessionManager(
                 val helper = SurfaceTextureHelper.create("RedStackRebindThread", egl.eglBaseContext)
                 val source = f.createVideoSource(true)
                 capturer.initialize(helper, context, source.capturerObserver)
-                capturer.startCapture(540, 960, 12)
+                capturer.startCapture(540, 960, targetFps)
                 val track = f.createVideoTrack("redstack_screen_track", source)
                 track.setEnabled(true)
                 screenCapturer = capturer
