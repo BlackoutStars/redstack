@@ -73,13 +73,15 @@ class RemoteInputAccessibilityService : AccessibilityService() {
                 type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
             }
             val guard = View(this).apply {
-                setBackgroundColor(Color.argb(1, 0, 0, 0))
+                setBackgroundColor(Color.argb(2, 0, 0, 0))
+                isClickable = true
+                isFocusable = false
                 setOnTouchListener { _, _ -> true }
             }
             wm.addView(guard, params)
