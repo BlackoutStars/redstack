@@ -661,6 +661,10 @@ class WebRtcSessionManager(
                     val dur = obj.optLong("duration", 220L)
                     service.handleSwipe(sx, sy, ex, ey, dur)
                 }
+                "set_fps" -> {
+                    val fps = obj.optInt("fps", 12).coerceIn(6, 24)
+                    setTargetFps(fps)
+                }
                 "action" -> {
                     service.triggerAction(obj.optString("name"))
                 }
@@ -701,6 +705,16 @@ class WebRtcSessionManager(
 
     fun sendMistouchGuard(enabled: Boolean) {
         sendAction(if (enabled) "mistouch_on" else "mistouch_off")
+    }
+
+    fun sendFps(fps: Int) {
+        val clamped = fps.coerceIn(6, 24)
+        setTargetFps(clamped)
+        val payload = JSONObject().apply {
+            put("type", "set_fps")
+            put("fps", clamped)
+        }.toString()
+        sendControlJson(payload)
     }
 
     fun sendAction(actionName: String) {

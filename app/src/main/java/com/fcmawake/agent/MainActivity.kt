@@ -50,6 +50,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnToggleFill: Button
     private lateinit var btnExitStage: Button
     private lateinit var btnMistouchGuard: Button
+    private lateinit var btnWakeScreen: Button
+    private lateinit var btnStageFps: Button
     private lateinit var btnPowerMenu: Button
     private lateinit var btnVolUp: Button
     private lateinit var btnVolDown: Button
@@ -122,6 +124,8 @@ class MainActivity : AppCompatActivity() {
         btnToggleFill = findViewById(R.id.btnToggleFill)
         btnExitStage = findViewById(R.id.btnExitStage)
         btnMistouchGuard = findViewById(R.id.btnMistouchGuard)
+        btnWakeScreen = findViewById(R.id.btnWakeScreen)
+        btnStageFps = findViewById(R.id.btnStageFps)
         btnPowerMenu = findViewById(R.id.btnPowerMenu)
         btnVolUp = findViewById(R.id.btnVolUp)
         btnVolDown = findViewById(R.id.btnVolDown)
@@ -201,6 +205,15 @@ class MainActivity : AppCompatActivity() {
 
         btnOpenAccessibility.setOnClickListener { openAccessibilitySettingsSafe() }
 
+        btnWakeScreen.setOnClickListener { sessionManager?.sendAction("wake_screen") }
+        btnStageFps.setOnClickListener {
+            val next = when (sessionManager?.getTargetFps() ?: 12) {
+                6 -> 12
+                12 -> 24
+                else -> 6
+            }
+            applyFps(next)
+        }
         btnBack.setOnClickListener { sessionManager?.sendAction("back") }
         btnHome.setOnClickListener { sessionManager?.sendAction("home") }
         btnRecents.setOnClickListener { sessionManager?.sendAction("recents") }
@@ -297,7 +310,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyFps(fps: Int) {
-        ensureSessionManager()?.setTargetFps(fps)
+        ensureSessionManager()?.sendFps(fps)
         updateFpsButtons(fps)
         Toast.makeText(this, "FPS set to $fps", Toast.LENGTH_SHORT).show()
     }
@@ -308,14 +321,15 @@ class MainActivity : AppCompatActivity() {
         btnFps6.setBackgroundColor(if (activeFps == 6) activeColor else idleColor)
         btnFps12.setBackgroundColor(if (activeFps == 12) activeColor else idleColor)
         btnFps24.setBackgroundColor(if (activeFps == 24) activeColor else idleColor)
+        btnStageFps.text = "${activeFps}fps"
     }
 
     private fun syncGuardUi() {
         val activeColor = ContextCompat.getColor(this, R.color.rs_crimson)
         val idleColor = ContextCompat.getColor(this, R.color.rs_surface_elevated)
-        btnMistouchGuard.text = if (mistouchGuardEnabled) "Guard: ON" else "Guard: OFF"
+        btnMistouchGuard.text = if (mistouchGuardEnabled) "Overlay: ON" else "Overlay: OFF"
         btnMistouchGuard.setBackgroundColor(if (mistouchGuardEnabled) activeColor else idleColor)
-        tvGuardBadge.text = if (mistouchGuardEnabled) "GUARD: ON" else "GUARD: OFF"
+        tvGuardBadge.text = if (mistouchGuardEnabled) "OVERLAY: ON" else "OVERLAY: OFF"
         tvGuardBadge.setBackgroundColor(if (mistouchGuardEnabled) activeColor else idleColor)
     }
 

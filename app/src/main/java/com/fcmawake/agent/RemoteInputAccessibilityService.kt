@@ -10,8 +10,8 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -126,6 +126,18 @@ class RemoteInputAccessibilityService : AccessibilityService() {
         dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(80L, 1200L))).build(), null, null)
     }
 
+    private fun wakeScreenBriefly() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            @Suppress("DEPRECATION")
+            val wl = pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "RedStack:RemoteWake"
+            )
+            wl.acquire(2500L)
+        } catch (_: Exception) {}
+    }
+
     private fun adjustVolume(direction: Int) {
         try {
             val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
@@ -139,6 +151,7 @@ class RemoteInputAccessibilityService : AccessibilityService() {
             "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
             "recents", "tabs" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
             "power_dialog", "power" -> performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
+            "wake_screen", "screen_on" -> wakeScreenBriefly()
             "lock_screen", "lock" -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
