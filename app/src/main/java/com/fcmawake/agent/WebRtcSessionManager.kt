@@ -707,6 +707,27 @@ class WebRtcSessionManager(
         sendAction(if (enabled) "mistouch_on" else "mistouch_off")
     }
 
+    private fun sendControlJson(rawJson: String) {
+        try {
+            val buffer = org.webrtc.DataChannel.Buffer(
+                java.nio.ByteBuffer.wrap(rawJson.toByteArray(Charsets.UTF_8)),
+                false
+            )
+            dataChannel?.let { dc ->
+                if (dc.state() == org.webrtc.DataChannel.State.OPEN) {
+                    dc.send(buffer)
+                }
+            }
+            hostDataChannels.values.forEach { dc ->
+                try {
+                    if (dc.state() == org.webrtc.DataChannel.State.OPEN) {
+                        dc.send(buffer)
+                    }
+                } catch (_: Exception) {}
+            }
+        } catch (_: Exception) {}
+    }
+
     fun sendFps(fps: Int) {
         val clamped = fps.coerceIn(6, 24)
         setTargetFps(clamped)
