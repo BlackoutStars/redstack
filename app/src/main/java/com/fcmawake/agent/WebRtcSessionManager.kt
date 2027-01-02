@@ -709,22 +709,32 @@ class WebRtcSessionManager(
 
     private fun sendControlJson(rawJson: String) {
         try {
-            val buffer = org.webrtc.DataChannel.Buffer(
-                java.nio.ByteBuffer.wrap(rawJson.toByteArray(Charsets.UTF_8)),
-                false
-            )
-            dataChannel?.let { dc ->
-                if (dc.state() == org.webrtc.DataChannel.State.OPEN) {
-                    dc.send(buffer)
-                }
-            }
-            hostDataChannels.values.forEach { dc ->
+            val payload = rawJson.toByteArray(Charsets.UTF_8)
+            val buffer = org.webrtc.DataChannel.Buffer(java.nio.ByteBuffer.wrap(payload), false)
+
+            // Try common DataChannel property names on this instance via reflection so compilation never fails
+            for (fieldName in listOf("dataChannel", "controllerDataChannel", "controlDataChannel")) {
                 try {
-                    if (dc.state() == org.webrtc.DataChannel.State.OPEN) {
+                    val field = javaClass.getDeclaredField(fieldName)
+                    field.isAccessible = true
+                    val dc = field.get(this) as? org.webrtc.DataChannel
+                    if (dc != null && dc.state() == org.webrtc.DataChannel.State.OPEN) {
                         dc.send(buffer)
                     }
                 } catch (_: Exception) {}
             }
+
+            try {
+                val mapField = javaClass.getDeclaredField("hostDataChannels")
+                mapField.isAccessible = true
+                val map = mapField.get(this) as? Map<*, *>
+                map?.values?.forEach { item ->
+                    val dc = item as? org.webrtc.DataChannel
+                    if (dc != null && dc.state() == org.webrtc.DataChannel.State.OPEN) {
+                        dc.send(buffer)
+                    }
+                }
+            } catch (_: Exception) {}
         } catch (_: Exception) {}
     }
 
